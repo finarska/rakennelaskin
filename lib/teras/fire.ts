@@ -5,6 +5,7 @@ import type { Profile } from "./profiles";
 const TH = [20, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200];
 const KY = [1, 1, 1, 1, 1, 0.78, 0.47, 0.23, 0.11, 0.06, 0.04, 0.02, 0];
 const KE = [1, 1, 0.9, 0.8, 0.7, 0.6, 0.31, 0.13, 0.09, 0.0675, 0.045, 0.0225, 0];
+const KP02 = [1, 1, 0.89, 0.78, 0.65, 0.53, 0.3, 0.13, 0.07, 0.05, 0.03, 0.02, 0]; // taulukko E.1, luokka 4
 const lerp = (ys: number[], t: number) => {
   const k = Math.min(TH.length - 2, Math.max(0, TH.findIndex((x) => x >= t) - 1));
   return ys[k] + ((ys[k + 1] - ys[k]) * (Math.min(1200, Math.max(20, t)) - TH[k])) / (TH[k + 1] - TH[k]);
@@ -12,6 +13,8 @@ const lerp = (ys: number[], t: number) => {
 /** Taulukko 3.1: myötölujuuden ja kimmokertoimen pienennyskertoimet. */
 export const kyT = (t: number) => lerp(KY, t);
 export const kET = (t: number) => lerp(KE, t);
+/** 0,2-rajan pienennyskerroin poikkileikkausluokassa 4. */
+export const kp02T = (t: number) => lerp(KP02, t);
 
 /** Stabiiliuden pienennystekijä palossa (4.6)/(4.15); lambda = hoikkuus huoneenlämpötilassa. */
 export function chiFi(lambda: number, fy: number, t: number): number {
@@ -45,4 +48,12 @@ export function unprotectedTemp(AmV: number, ksh: number, min: number): number {
     t += ((ksh * AmV) / (specificHeat(t) * 7850)) * h * dt;
   }
   return t;
+}
+
+/** Aika [min], jossa suojaamaton teräs saavuttaa lämpötilan crit; enintään 240. */
+export function unprotectedTime(crit: number, AmV: number, ksh: number): number {
+  let lo = 0, hi = 240;
+  if (unprotectedTemp(AmV, ksh, hi) < crit) return hi;
+  for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (unprotectedTemp(AmV, ksh, m) < crit) lo = m; else hi = m; }
+  return lo;
 }

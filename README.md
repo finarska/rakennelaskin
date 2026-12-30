@@ -10,6 +10,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/rakennelaskin/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/rakennelaskin/seina`)
 - `/rakennelaskin/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskin/palkki`)
 - `/rakennelaskin/teraspalkki` teräspalkki (`lib/teraspalkki`, `app/rakennelaskin/teraspalkki`; yhteiset osat `lib/teras`)
+- `/rakennelaskin/teraspilari` teräspilari (`lib/teraspilari` ja yhteiset teräsosat `lib/teras`, `app/rakennelaskin/teraspilari`)
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -88,3 +89,17 @@ Rajaus: yksi jänneväli tai uloke, vakiopoikkileikkaus ja sama raudoitus koko m
 | Palo | EN 1993-1-2, kriittinen lämpötila ja suojaamattoman teräksen lämpötila, kuormat ψ1 (lumi, tuuli) ja ψ2 |
 
 Rajaus: yksi jänneväli tai uloke ja vakioprofiili. Ei käsittele luokkaa 4, normaalivoimaa, vääntöä, vinoa taivutusta, putken seinämän paikallista kestävyyttä, reikiä, liitoksia eikä palosuojauksen paksuutta.
+
+## Teräspilarin laskentaperusteet
+
+| Asia | Kohta |
+|---|---|
+| Kuormitusyhdistelmät | SFS-EN 1990, 6.10a ja 6.10b (FI), siirtymä ominaisyhdistelmällä |
+| Poikkileikkaus | EN 1993-1-1 6.2.4, 6.2.6, 6.2.8 ja 6.2.9; luokassa 4 tehollinen ala puristukselle |
+| Nurjahdus | 6.3.1, avoimilla profiileilla myös vääntönurjahdus 6.3.1.4 |
+| Kiepahdus | 6.3.2.3, λLT,0 = 0,4 ja β = 0,75 (FI), f = 1,0 (FI) |
+| Puristus ja taivutus | 6.3.3, liite B (FI: menetelmä 2) |
+| Mastopilari | Nurjahduspituus sivusiirtyvänä, Cm = 0,9; pohjan poikkileikkauksessa alkuvinous 5.3.2 ja lisäkerroin 1/(1 − NEd/Ncr) |
+| Palo | EN 1993-1-2 4.2.3.2 ja 4.2.3.5: kriittinen lämpötila; suojaamattoman teräksen lämpeneminen 4.2.5.1; luokka 4 enintään 450 °C (FI) |
+
+Rajaus: vakiopoikkileikkaus, molemmista päistä tuettu tai mastopilari. Ei tarkista liitoksia, pohjalevyä, pultteja, vääntöä, reikiä, palosuojauksen paksuutta eikä luokan 4 taivutusta tai luokan 4 pyöreää putkea. Osavälille tuetulla pilarilla (Lcr/l < 1) momenttikuvion kertoimet ovat varovaisia.

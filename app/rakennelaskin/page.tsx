@@ -20,6 +20,10 @@ export default function Page() {
         <strong>Teräspalkki</strong>
         <span>IPE-, HEA-, HEB-, HEM- ja putkipalkin taivutus, leikkaus, kiepahdus, uuman kestävyys, taipuma ja palonkesto. SFS-EN 1993-1-1 ja Suomen kansallinen liite.</span>
       </Link>
+      <Link className="tile" href="/rakennelaskin/teraspilari">
+        <strong>Teräspilari</strong>
+        <span>I- ja H-profiilin tai putken nurjahdus, kiepahdus, puristus ja taivutus yhdessä, siirtymä ja kriittinen lämpötila. Myös mastopilari. SFS-EN 1993-1-1 ja Suomen kansallinen liite.</span>
+      </Link>
     </main>
   );
 }
