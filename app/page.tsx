@@ -7,9 +7,9 @@ export default function Home() {
     <main className={s.sivu}>
       <h1>eraste.fi</h1>
       <nav className={s.laskurit} aria-label="Laskurit">
-        <Link className={s.kortti} href="/rakennelaskuri">
+        <Link className={s.kortti} href="/rakennelaskin">
           <Palkki />
-          <strong>Rakennelaskuri</strong>
+          <strong>Rakennelaskin</strong>
           <span>Teräsbetoniseinän, -pilarin ja -palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
         </Link>
         {/* Oma projektinsa, ohjaus tiedostossa next.config.ts. Siksi <a> eikä <Link>. */}

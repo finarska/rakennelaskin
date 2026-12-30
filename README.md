@@ -1,14 +1,14 @@
-# Rakennelaskuri
+# Rakennelaskin
 
-Rakenteiden mitoituslaskurit eurokoodien ja Suomen kansallisten liitteiden mukaan. Next.js-sovellus, julkaisu Vercelissä ilman erillisiä asetuksia. Vanhat osoitteet `/seina`, `/pilari` ja `/palkki` ohjautuvat uusiin (`next.config.ts`).
+Rakenteiden mitoituslaskurit eurokoodien ja Suomen kansallisten liitteiden mukaan. Next.js-sovellus, julkaisu Vercelissä ilman erillisiä asetuksia. Vanhat osoitteet `/rakennelaskuri/...`, `/seina`, `/pilari` ja `/palkki` ohjautuvat uusiin (`next.config.ts`).
 
 Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja sille linkki tiedostoon `app/page.tsx`.
 
 - `/` etusivu
-- `/rakennelaskuri` laskurien luettelo
-- `/rakennelaskuri/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/rakennelaskuri/seina` käyttöliittymä)
-- `/rakennelaskuri/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/rakennelaskuri/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/rakennelaskuri/seina`)
-- `/rakennelaskuri/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskuri/palkki`)
+- `/rakennelaskin` laskurien luettelo
+- `/rakennelaskin/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/rakennelaskin/seina` käyttöliittymä)
+- `/rakennelaskin/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/rakennelaskin/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/rakennelaskin/seina`)
+- `/rakennelaskin/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskin/palkki`)
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```

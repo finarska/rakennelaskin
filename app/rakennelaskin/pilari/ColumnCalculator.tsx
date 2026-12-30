@@ -8,6 +8,7 @@ import { Field, Num, Select, Sym } from "../seina/fields";
 import { InteractionChart, type ChartPoint } from "../seina/figures";
 import { SectionDrawing } from "./SectionDrawing";
 
+// Vanha nimi säilytetty, jotta selaimiin tallennetut lähtötiedot eivät katoa.
 const KEY = "rakennelaskuri.pilari.v1";
 const f = (x: number, n = 0) => x.toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 const pct = (u: number) => (Number.isFinite(u) ? `${f(Math.ceil(u * 100 - 1e-9))} %` : "ylittyy");
