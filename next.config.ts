@@ -8,7 +8,7 @@ const config: NextConfig = {
   ],
   // Latauslaskin on oma Vercel-projektinsa (finarska/latauslaskin). Sivu hakee hintansa juuripoluista, joten myös ne ohjataan.
   rewrites: async () =>
-    ["/latauslaskin", "/hinnat", "/hinnat-vara", "/api/kuukaudet"].map((p) => ({ source: p, destination: `https://latauslaskin.vercel.app${p}` })),
+    ["/latauslaskin", "/hinnat", "/hinnat-vara", "/api/kuukaudet", "/api/laturi"].map((p) => ({ source: p, destination: `https://latauslaskin.vercel.app${p}` })),
 };
 
 export default config;
