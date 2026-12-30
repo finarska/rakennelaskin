@@ -64,3 +64,12 @@ Rajaus: jäykistetty pilari, jonka päät on tuettu, tai mastopilari. Kahta koht
 | Palo | EN 1992-1-2 taulukko 5.5; terästen jännitys palotilanteen kuormilla, ψ1 (lumi, tuuli) ja ψ2 |
 
 Rajaus: yksi jänneväli tai uloke, vakiopoikkileikkaus ja sama raudoitus koko matkalla. Ei tarkista jatkuvan palkin kuormitustapauksia, vääntöä, tukipainetta, laatan ja uuman välistä leikkausta (6.2.4), kiepahdusta, reikiä eikä jatkoksia.
+
+## Teräksen yhteiset osat
+
+`lib/teras` on teräspalkin, -pilarin ja -ulokkeen yhteinen laskenta (N, mm, MPa):
+
+- `materials.ts` teräslajit, fy paksuuden mukaan, γM (FI: γM0 = γM1 = 1,0, γM2 = 1,25)
+- `profiles.ts` IPE, HEA, HEB, HEM ja rakenneputket; poikkileikkaussuureet lasketaan mitoista pyöristyksineen
+- `section.ts` poikkileikkausluokat (taulukko 5.2), tehollinen ala, taivutus, leikkaus ja uuman kestävyys pistekuormalle
+- `stability.ts` χ- ja χLT-käyrät (FI: λLT,0 = 0,4 ja β = 0,75 valssatuille, f = 1,0) ja kriittinen kiepahdusmomentti mielivaltaiselle momenttikuviolle
