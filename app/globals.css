@@ -111,3 +111,11 @@ table.load-table { min-width: 520px; } .load-table td, .load-table td:nth-child(
 .values.load-table td { border-top: 1px solid var(--line); }
 @media print { .inputs > button { display: none; } table.load-table { min-width: 0; } }
 table.heights { min-width: 380px; }
+.own-layers { list-style: none; margin: 0; padding: 0; clear: both; } .own-layers li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.own-mat { display: flex; gap: 6px; } .own-mat select { flex: 1; } .own-mat .del { flex: 0 0 34px; }
+.own-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .own-nums span { display: block; font-size: 13px; color: var(--muted); }
+.own-bar { display: inline-block; width: 70px; height: 8px; margin-right: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .own-bar i { display: block; height: 100%; background: var(--s1); }
+.own-note { display: block; color: var(--muted); } .own-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .own-filter > * { flex: 1 1 200px; max-width: 320px; }
+.own-list { max-height: 560px; overflow-y: auto; } .own-list thead th { position: sticky; top: 0; padding-top: 4px; background: var(--surface); } table.own-result { min-width: 420px; }
+@media print { .own-table { display: none; } }
+@media (max-width: 560px) { .own-bar { display: none; } table.own-result { min-width: 0; } }

@@ -12,7 +12,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/teraspalkki` teräspalkki (`lib/teraspalkki`, `app/rakennelaskin/teraspalkki`; yhteiset osat `lib/teras`)
 - `/rakennelaskin/teraspilari` teräspilari (`lib/teraspilari` ja yhteiset teräsosat `lib/teras`, `app/rakennelaskin/teraspilari`)
 - `/rakennelaskin/putkiuloke` teräsputkiuloke (`lib/putkiuloke`, `app/rakennelaskin/putkiuloke`; teräksen yhteiset osat `lib/teras`)
-- `/kuormalaskin` kuormalaskurien luettelo: `/tuuli`, `/lumi` ja `/maanpaine` (`lib/kuormat`, `app/kuormalaskin`); vanha `/rakennelaskin/kuormat` ohjautuu tänne
+- `/kuormalaskin` kuormalaskurien luettelo: `/omapaino`, `/tuuli`, `/lumi` ja `/maanpaine` (`lib/kuormat`, `app/kuormalaskin`); vanha `/rakennelaskin/kuormat` ohjautuu tänne
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -127,6 +127,7 @@ Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus,
 
 | Asia | Kohta |
 |---|---|
+| Omapaino | EN 1991-1-1 liite A ja tuotetiedot (`lib/kuormat/materials.ts`, jokaisella arvolla lähde); vaihteluvälistä yläraja, kalteva katto g/cos α, rungon osuus b/k |
 | Puuskanopeuspaine | EN 1991-1-4 4.3–4.5; vb,0 = 21 m/s, ρ = 1,25 kg/m³, maastoluokassa 0 kr = 0,18 (FI) |
 | Seinien paineet | 7.2.2, taulukko 7.1, vyöhykkeet A–E kuvasta 7.5, cpe alan mukaan kuvasta 7.2; h/d > 5 kuten 5 ja ze kaikilla seinillä kuten tuulen puolella (FI) |
 | Korkeusvyöhykkeet | 7.2.2(1), kuva 7.4: jako leveyden b mukaan, paine vyöhykkeen yläreunasta; välivyöhykkeiden korkeus enintään b |

@@ -15,7 +15,7 @@ export default function Home() {
         <Link className={s.kortti} href="/kuormalaskin">
           <Kuormat />
           <strong>Kuormalaskin</strong>
-          <span>Tuulikuorma, lumikuorma kinostumineen ja maanpaine eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
+          <span>Omapaino, tuulikuorma, lumikuorma kinostumineen ja maanpaine eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
         </Link>
         {/* Oma projektinsa, ohjaus tiedostossa next.config.ts. Siksi <a> eikä <Link>. */}
         <a className={`${s.kortti} ${s.lataus}`} href="/latauslaskin">

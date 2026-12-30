@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: { default: "Kuormalaskin", template: "%s – Kuormalaskin" },
-  description: "Tuuli-, lumi- ja maanpainekuormat eurokoodien ja Suomen kansallisten liitteiden mukaan.",
+  description: "Omapaino sekä tuuli-, lumi- ja maanpainekuormat eurokoodien ja Suomen kansallisten liitteiden mukaan.",
 };
 
 export default function KuormalaskinLayout({ children }: { children: React.ReactNode }) {

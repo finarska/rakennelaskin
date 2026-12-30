@@ -4,6 +4,10 @@ export default function Page() {
   return (
     <main className="home">
       <h1>Kuormalaskurit</h1>
+      <Link className="tile" href="/kuormalaskin/omapaino">
+        <strong>Omapaino</strong>
+        <span>Rakenteen omapaino kerroksittain, palkin ja pilarin paino sekä rakennusmateriaalien painot taulukkona lähteineen. SFS-EN 1991-1-1.</span>
+      </Link>
       <Link className="tile" href="/kuormalaskin/tuuli">
         <strong>Tuulikuorma</strong>
         <span>Puuskanopeuspaine, tuulenpaine korkeusvyöhykkeittäin, julkisivun ja tasakaton vyöhykkeiden paineet sekä seinien kokonaisvoima. SFS-EN 1991-1-4 ja Suomen kansallinen liite.</span>
