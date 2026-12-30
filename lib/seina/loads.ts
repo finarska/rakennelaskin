@@ -36,7 +36,7 @@ export interface Combo {
  * Kaikki MRT-yhdistelmät. Kukin pysyvä kuorma on joko epäedullinen tai edullinen (0,9),
  * kukin muuttuva kuorma on mukana tai poissa, ja kukin kuormatyyppi on vuorollaan määräävä.
  */
-export function ulsCombos(rows: LoadRow[], KFI: number): Combo[] {
+export function ulsCombos(rows: Pick<LoadRow, "type">[], KFI: number): Combo[] {
   const g = rows.map((r, i) => (r.type === "G" ? i : -1)).filter((i) => i >= 0);
   const q = rows.map((r, i) => (r.type !== "G" ? i : -1)).filter((i) => i >= 0);
   const out: Combo[] = [];

@@ -12,18 +12,27 @@ export interface Section {
   fyd: number; // MPa
   /** Raudoituskerrokset: y = etäisyys puristetusta reunasta [mm], As [mm²]. Symmetrinen. */
   layers: { y: number; As: number }[];
+  /** Pyöreä poikkileikkaus, halkaisija h (b ei vaikuta). */
+  round?: boolean;
+}
+
+/** Puristettu ympyrän segmentti, korkeus a: voima ja momentti. Lujuus 0,9·fcd, koska leveys kapenee reunaa kohti (3.1.7(3)). */
+function segment(s: Section, a: number) {
+  const R = s.h / 2, t = Math.acos(Math.max(-1, 1 - a / R)), f = 0.9 * s.fcd;
+  return { N: f * R * R * (t - Math.sin(t) * Math.cos(t)), M: (f * 2 * (R * Math.sin(t)) ** 3) / 3, f };
 }
 
 /** Voimasuureet neutraaliakselin syvyydellä x. */
 export function forces(s: Section, x: number): { N: number; M: number } {
   const a = Math.min(0.8 * x, s.h);
-  let N = s.b * a * s.fcd;
-  let M = N * (s.h / 2 - a / 2);
+  const c = s.round ? segment(s, a) : { N: s.b * a * s.fcd, M: s.b * a * s.fcd * (s.h / 2 - a / 2), f: s.fcd };
+  let N = c.N;
+  let M = c.M;
   const yC = (1 - EPS_C3 / EPS_CU3) * s.h; // kiertopiste, kun koko poikkileikkaus on puristettu (kuva 6.1)
   for (const l of s.layers) {
     const eps = x <= s.h ? (EPS_CU3 * (x - l.y)) / x : (EPS_C3 * (x - l.y)) / (x - yC);
     let sig = Math.max(-s.fyd, Math.min(s.fyd, ES * eps));
-    if (l.y < a) sig -= s.fcd; // teräksen syrjäyttämä betoni
+    if (l.y < a) sig -= c.f; // teräksen syrjäyttämä betoni
     N += sig * l.As;
     M += sig * l.As * (s.h / 2 - l.y);
   }

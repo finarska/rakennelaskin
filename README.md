@@ -4,6 +4,7 @@ Rakenteiden mitoituslaskurit eurokoodien ja Suomen kansallisten liitteiden mukaa
 
 - `/` laskurien luettelo
 - `/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/seina` käyttöliittymä)
+- `/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/seina`)
 
 ```
 npm install
@@ -27,3 +28,18 @@ npm run build
 | Palo | EN 1992-1-2 taulukko 5.4, ηfi = 0,7 |
 
 Rajaus: jäykistetty seinä, 1 m kaista, nivelpäinen momenttikuvio. Ei tarkista seinän tason suuntaista leikkausta, pistekuormia, aukon pieliä, halkeamaleveyttä, ankkurointia eikä jatkoksia.
+
+## Teräsbetonipilarin laskentaperusteet
+
+Kuormitusyhdistelmät, materiaalit, epätarkkuudet, N–M-kestävyys ja betonipeite kuten seinällä. Lisäksi:
+
+| Asia | Kohta |
+|---|---|
+| Hoikkuus | 5.8.8 nimellinen kaarevuus, d kaavasta (5.35) |
+| Vino taivutus | 5.8.9, yhtälö (5.39); mittaepätarkkuus yhdessä suunnassa kerrallaan, e2 molemmissa |
+| Pyöreä pilari | Puristusjännityslohko, lujuus 0,9·fcd (3.1.7(3)) |
+| Leikkaus | 6.2.2 VRd,c tai 6.2.3 VRd,s, cotθ 1–2,5 |
+| Raudoitus | 9.5, As,max = 0,06·Ac ja scl,tmax = min(15ø; b; 400) (FI) |
+| Palo | EN 1992-1-2 menetelmä A, yhtälö (5.7), emax = 0,4h (FI), kuormat ψ1 (lumi, tuuli) ja ψ2 |
+
+Rajaus: jäykistetty pilari, jonka päät on tuettu, tai mastopilari. Kahta kohtisuoraa tuulta ei yhdistetä. Ei tarkista vinoa leikkausta, halkeamaleveyttä, ankkurointia, jatkoksia, konsoleita eikä perustusliitosta. Mastopilarin palonkestoa ei voi arvioida menetelmällä A.

@@ -8,6 +8,10 @@ export default function Home() {
         <strong>Teräsbetoniseinä</strong>
         <span>Kantavan seinän puristus, taivutus, hoikkuus, leikkaus, raudoitus, betonipeite ja palonkesto. SFS-EN 1992-1-1 ja Suomen kansallinen liite.</span>
       </Link>
+      <Link className="tile" href="/pilari">
+        <strong>Teräsbetonipilari</strong>
+        <span>Suorakaide- tai pyöreän pilarin puristus, vino taivutus, hoikkuus, leikkaus, raudoitus, betonipeite ja palonkesto. Myös mastopilari. SFS-EN 1992-1-1 ja Suomen kansallinen liite.</span>
+      </Link>
     </main>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
-import type { SectionResult, WallInput, WallResult } from "@/lib/seina/design";
+import type { WallInput } from "@/lib/seina/design";
+
+export interface ChartPoint { where: string; combo: string; N: number; M: number; MRd: number; util: number }
+export interface ChartData { curve: { N: number; M: number }[]; points: ChartPoint[]; governing: ChartPoint | null }
 
 const f = (x: number, n = 0) => x.toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 
@@ -9,8 +12,9 @@ function step(range: number, n: number) {
   return [1, 2, 5, 10].map((k) => k * p).find((s) => range / s <= n)!;
 }
 
-export function InteractionChart({ r }: { r: WallResult }) {
-  const [hover, setHover] = useState<SectionResult | null>(null);
+/** per = yksikön jakaja, seinällä "/m" ja pilarilla tyhjä. */
+export function InteractionChart({ r, per = "/m", title = "Kestävyyskäyrä ja kuormitusyhdistelmät" }: { r: ChartData; per?: string; title?: string }) {
+  const [hover, setHover] = useState<ChartPoint | null>(null);
   const W = 560, H = 380, L = 62, R = 16, T = 26, B = 44;
   const pts = r.points.filter((p) => Number.isFinite(p.M)).sort((a, b) => b.util - a.util).slice(0, 250);
   const mMax = Math.max(...r.curve.map((p) => p.M), ...pts.map((p) => p.M)) * 1.08;
@@ -28,7 +32,7 @@ export function InteractionChart({ r }: { r: WallResult }) {
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - box.left) / box.width) * W, py = ((e.clientY - box.top) / box.height) * H;
-    let best: SectionResult | null = null, bd = 28 ** 2;
+    let best: ChartPoint | null = null, bd = 28 ** 2;
     for (const p of pts) {
       const dd = (x(p.M) - px) ** 2 + (y(p.N) - py) ** 2;
       if (dd < bd) { bd = dd; best = p; }
@@ -38,7 +42,7 @@ export function InteractionChart({ r }: { r: WallResult }) {
 
   return (
     <figure>
-      <figcaption>Kestävyyskäyrä ja kuormitusyhdistelmät</figcaption>
+      <figcaption>{title}</figcaption>
       <div className="legend">
         <span><b className="k-line" />Kestävyys N<sub>Rd</sub>–M<sub>Rd</sub></span>
         <span><b className="k-dot" />Kuormitusyhdistelmä</span>
@@ -47,15 +51,15 @@ export function InteractionChart({ r }: { r: WallResult }) {
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Normaalivoiman ja momentin yhteisvaikutuskäyrä" onPointerMove={move} onPointerLeave={() => setHover(null)}>
         {yt.map((v) => <g key={v}><line className={v === 0 ? "axis" : "grid"} x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{f(v)}</text></g>)}
         {xt.map((v) => <g key={v}><line className={v === 0 ? "axis" : "grid"} x1={x(v)} x2={x(v)} y1={T} y2={H - B} /><text x={x(v)} y={H - B + 17} textAnchor="middle">{f(v, sx < 1 ? 1 : 0)}</text></g>)}
-        <text x={L} y={14} textAnchor="middle">N, kN/m</text>
-        <text x={W - R} y={H - 8} textAnchor="end">M, kNm/m</text>
+        <text x={L} y={14} textAnchor="middle">N, kN{per}</text>
+        <text x={W - R} y={H - 8} textAnchor="end">M, kNm{per}</text>
         <path className="cap" d={r.curve.map((p, i) => `${i ? "L" : "M"}${x(p.M).toFixed(1)} ${y(p.N).toFixed(1)}`).join("")} />
         {pts.map((p, i) => <circle key={i} className="pt" cx={x(p.M)} cy={y(p.N)} r={4} />)}
         {Number.isFinite(g.M) && <circle className="gov" cx={x(g.M)} cy={y(g.N)} r={7} />}
         {hover && <circle className="hov" cx={x(hover.M)} cy={y(hover.N)} r={9} />}
       </svg>
       <p className="readout" aria-live="polite">
-        <strong>{hover ? sel.where : `Määräävä: ${sel.where.toLowerCase()}`}</strong>, {sel.combo}. N<sub>Ed</sub> {f(sel.N)} kN/m, M<sub>Ed</sub> {f(sel.M, 1)} kNm/m, M<sub>Rd</sub> {f(sel.MRd, 1)} kNm/m, käyttöaste {Number.isFinite(sel.util) ? `${f(sel.util * 100)} %` : "ylittyy"}
+        <strong>{hover ? sel.where : `Määräävä: ${sel.where.toLowerCase()}`}</strong>, {sel.combo}. N<sub>Ed</sub> {f(sel.N)} kN{per}, M<sub>Ed</sub> {f(sel.M, 1)} kNm{per}, M<sub>Rd</sub> {f(sel.MRd, 1)} kNm{per}, käyttöaste {Number.isFinite(sel.util) ? `${f(sel.util * 100)} %` : "ylittyy"}
       </p>
     </figure>
   );
