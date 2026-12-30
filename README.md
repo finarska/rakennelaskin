@@ -9,6 +9,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/rakennelaskin/seina` käyttöliittymä)
 - `/rakennelaskin/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/rakennelaskin/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/rakennelaskin/seina`)
 - `/rakennelaskin/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskin/palkki`)
+- `/rakennelaskin/teraspalkki` teräspalkki (`lib/teraspalkki`, `app/rakennelaskin/teraspalkki`; yhteiset osat `lib/teras`)
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -72,4 +73,18 @@ Rajaus: yksi jänneväli tai uloke, vakiopoikkileikkaus ja sama raudoitus koko m
 - `materials.ts` teräslajit, fy paksuuden mukaan, γM (FI: γM0 = γM1 = 1,0, γM2 = 1,25)
 - `profiles.ts` IPE, HEA, HEB, HEM ja rakenneputket; poikkileikkaussuureet lasketaan mitoista pyöristyksineen
 - `section.ts` poikkileikkausluokat (taulukko 5.2), tehollinen ala, taivutus, leikkaus ja uuman kestävyys pistekuormalle
+- `fire.ts` lujuus ja lämpötila palossa (EN 1993-1-2)
 - `stability.ts` χ- ja χLT-käyrät (FI: λLT,0 = 0,4 ja β = 0,75 valssatuille, f = 1,0) ja kriittinen kiepahdusmomentti mielivaltaiselle momenttikuviolle
+
+## Teräspalkin laskentaperusteet
+
+| Asia | Kohta |
+|---|---|
+| Kuormitusyhdistelmät | SFS-EN 1990, 6.10a ja 6.10b (FI) |
+| Poikkileikkausluokka, taivutus, leikkaus | EN 1993-1-1 5.5, 6.2.5, 6.2.6 ja 6.2.8 |
+| Kiepahdus | 6.3.2, käyrät Suomen liitteestä, f = 1,0; Mcr energiamenetelmällä kunkin yhdistelmän omalla momenttikuviolla ja kuorman korkeudella |
+| Uuma tuella ja pistekuorman kohdalla | EN 1993-1-5 luku 6 ja 7.2 |
+| Taipuma | 7.2.1, ominaisyhdistelmä, rajat Suomen liitteestä |
+| Palo | EN 1993-1-2, kriittinen lämpötila ja suojaamattoman teräksen lämpötila, kuormat ψ1 (lumi, tuuli) ja ψ2 |
+
+Rajaus: yksi jänneväli tai uloke ja vakioprofiili. Ei käsittele luokkaa 4, normaalivoimaa, vääntöä, vinoa taivutusta, putken seinämän paikallista kestävyyttä, reikiä, liitoksia eikä palosuojauksen paksuutta.

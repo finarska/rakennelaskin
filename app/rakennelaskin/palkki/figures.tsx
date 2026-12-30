@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { BeamInput, BeamResult } from "@/lib/palkki/design";
+import type { Effects } from "@/lib/palkki/statics";
 
 const f = (x: number, n = 0) => (Math.abs(x) < 0.5 * 10 ** -n ? 0 : x).toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 
@@ -51,7 +52,7 @@ function Panel({ xs, hi, lo, limits, title, down, height, at, onAt }: PanelProps
   );
 }
 
-export function ForceDiagrams({ r }: { r: BeamResult }) {
+export function ForceDiagrams({ r }: { r: { effects: Effects | null; values: { MRdPos: number; MRdNeg: number; VRd: number } | null } }) {
   const [at, setAt] = useState<number | null>(null);
   const e = r.effects!, v = r.values!;
   const k = at !== null && at < e.xs.length ? at : null;

@@ -16,6 +16,10 @@ export default function Page() {
         <strong>Teräsbetonipalkki</strong>
         <span>Suorakaide- ja T-palkin taivutus, leikkaus, halkeamaleveys, taipuma, ankkurointi, raudoitus ja palonkesto. SFS-EN 1992-1-1 ja Suomen kansallinen liite.</span>
       </Link>
+      <Link className="tile" href="/rakennelaskin/teraspalkki">
+        <strong>Teräspalkki</strong>
+        <span>IPE-, HEA-, HEB-, HEM- ja putkipalkin taivutus, leikkaus, kiepahdus, uuman kestävyys, taipuma ja palonkesto. SFS-EN 1993-1-1 ja Suomen kansallinen liite.</span>
+      </Link>
     </main>
   );
 }
