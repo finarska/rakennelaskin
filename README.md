@@ -107,22 +107,15 @@ Rajaus: vakiopoikkileikkaus, molemmista päistä tuettu tai mastopilari. Ei tark
 
 ## Teräsputkiulokkeen laskentaperusteet
 
+Betoniseinään ankkuroitu putki, jonka päässä on pysty- ja vaakakuorma, esimerkiksi betonisokkelin kannatus.
+
 | Asia | Kohta |
 |---|---|
 | Kuormitusyhdistelmät | SFS-EN 1990, 6.10a ja 6.10b (FI), taipuma ominaisyhdistelmällä |
 | Putki | EN 1993-1-1, 6.2.5, 6.2.6, 6.2.8, 6.2.9; puristava vaakavoima 6.3.1, Lcr = 2·L |
-| Hitsit | EN 1993-1-8, 4.5.3.3 (yksinkertaistettu menetelmä) |
-| Ruuvit | EN 1993-1-8, taulukko 3.4 |
-| Päätylevy | T-osa, EN 1993-1-8, 6.2.4 ja taulukko 6.6 |
-| Jäykistelevy putken pinnassa | EN 1993-1-8, taulukko 7.13, pitkittäinen levy |
+| Putken kyljet kuorman kohdalla | EN 1993-1-8, taulukko 7.11 (β = 1); kuorma jakautuu 2,5·t suuntaansa, putken pään puolella enintään päähän asti |
+| Hitsi | EN 1993-1-8, 4.5.3.3 (yksinkertaistettu menetelmä) |
 | Ankkurivoimat | EN 1992-4, 6.2.1, jäykkä levy, betoni kimmoinen ja vain puristettuna |
-| Ankkurien kestävyys | EN 1992-4, 7.2.1–7.2.3, jälkiasennettu mekaaninen tai kemiallinen |
+| Ankkurien kestävyys | EN 1992-4, 7.2.1–7.2.3, jälkiasennettu mekaaninen tai kemiallinen; reunan murtumisessa koko leikkaus reunaa lähimmälle riville, ψM,N = 1 |
 
-Omat mallit, joita standardi ei anna suoraan:
-
-- Hyllylevyn kiinnitys lasketaan kahtena rajatapauksena: jäykkä levy (ylärivi vedettynä, varsi päätylevyn alareunaan) ja taipuisa levy (jatkuva kaista alareuna–alarivi–ylärivi). Nostossa alarivin varsi on ruuvin kannan säde + levyn paksuus.
-- Levyn toimiva leveys kannakkeella on päätylevyn leveys + 2 × alaruuvin ja kulman väli (45°). Pistekuorman juurimomentti on 0,51·F (ääretön ulokelaatta).
-- Kannakkeiden välillä levy kantaa avoimen poikkileikkauksen vapaalla väännöllä ja pystyosan taivutuksella.
-- Reunan murtumisessa koko leikkaus annetaan reunaa lähimmälle ankkuririville. ψM,N = 1.
-
-Rajaus: ei tarkista seinän omaa kestävyyttä, seinän suuntaista vaakavoimaa, levyn vapaata päätä tai saumaa, väsymistä, paloa, korroosiota eikä ankkurien siirtymää. Ankkurin tuotearvot annetaan ETA:sta; oletukset ovat esimerkkejä.
+Rajaus: ei käsittele vääntöä eikä seinän suuntaista vaakavoimaa. Ei tarkista kuormaa tuovaa rakennetta, seinän omaa kestävyyttä, väsymistä, paloa, korroosiota eikä ankkurien siirtymää. Ankkurin tuotearvot annetaan ETA:sta; oletukset ovat esimerkkejä.

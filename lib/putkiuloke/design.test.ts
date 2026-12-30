@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { AS, anchorModes, bondResistance, cone, coneBasic, edgeResistance, plateForces } from "./anchors";
-import { DEFAULT_INPUT, actions, anchorGeometry, boltResistance, deflection, design, gussetHeight, selfWeight, slsDeflection, tStub, tubeLength, tubeOf, validate, weldStrength, type CantileverInput } from "./design";
+import { DEFAULT_INPUT, actions, anchorGeometry, deflection, design, selfWeight, slsDeflection, tubeOf, validate, wallBearing, weldStrength, type CantileverInput } from "./design";
 
 const inp = (p: Partial<CantileverInput>): CantileverInput => ({ ...DEFAULT_INPUT, ...p });
-const row = { name: "", type: "G" as const, q: 0, F: 0, a: 0, H: 0 };
+const row = { name: "", type: "G" as const, F: 0, H: 0 };
 const util = (i: CantileverInput, id: string) => design(i).checks.find((c) => c.id === id)!.util!;
 const D = DEFAULT_INPUT, geo = anchorGeometry(D);
 
@@ -73,29 +73,27 @@ describe("ankkurit EN 1992-4, käsin laskettu", () => {
 });
 
 describe("teräsosat, käsin laskettu", () => {
-  it("hitsin lujuus ja ruuvit", () => {
-    expect(weldStrength("S355", 10)).toBeCloseTo(251.5, 1);
-    expect(weldStrength("S235", 10)).toBeCloseTo(207.8, 1);
-    expect(boltResistance(12, "8.8").Ft / 1e3).toBeCloseTo(48.56, 2);
-    expect(boltResistance(12, "8.8").Fv / 1e3).toBeCloseTo(32.37, 2);
+  it("hitsin lujuus", () => {
+    expect(weldStrength("S355", 10)).toBeCloseTo(251.5, 1); expect(weldStrength("S235", 10)).toBeCloseTo(207.8, 1);
   });
-  it("T-osan kolme murtotapaa", () => {
-    const r = tStub(30, 40, 150, 160, 10, 355, 1e5), mp = (100 * 355) / 4;
-    expect(r.F1).toBeCloseTo((4 * 150 * mp) / 30, 6);
-    expect(r.F2).toBeCloseTo((2 * 160 * mp + 37.5 * 1e5) / 67.5, 6);
-    expect(tStub(30, 40, 150, 160, 100, 355, 1e5).R).toBe(1e5);
+  it("voimasuureet: kuorma putken päässä ja omapaino", () => {
+    const i = inp({ loads: [{ ...row, F: 5, H: 2 }], d: 40 }), A = actions(i, [1.35], 0);
+    expect(A.F).toBeCloseTo(6750, 6); expect(A.H).toBeCloseTo(2700, 6);
+    expect(A.M).toBeCloseTo(6750 * 220, 3); expect(A.Mr).toBeCloseTo(6750 * 205, 3);
+    const sw = selfWeight(i), tube = tubeOf(i)!.A * 245 * 78.5e-6, plate = 200 * 200 * 15 * 78.5e-6;
+    expect(sw.V).toBeCloseTo(tube + plate, 6); expect(sw.M).toBeCloseTo(tube * 137.5 + plate * 7.5, 3);
   });
-  it("voimasuureet: pintakuorma, pistekuorma ja omapaino", () => {
-    const i = inp({ loads: [{ ...row, q: 2, F: 1, a: 300 }], s: 1000 });
-    const A = actions(i, [1], 0);
-    expect(A.V).toBeCloseTo(2 * 0.4 * 1000 + 1000, 6);
-    expect(A.Mface).toBeCloseTo(800 * 200 + 1000 * 300, 3);
-    expect(A.Mw).toBeCloseTo(800 * 460 + 1000 * 560, 3);
-    // 6 mm levy: (345 + 400 + 50 + 125) mm · 1 m
-    expect(selfWeight(i).V).toBeCloseTo(0.92 * 0.006 * 78500, 3);
+  it("hitsi: pelkkä taivutus ja leikkaus viivamallilla", () => {
+    const c = design(inp({ loads: [{ ...row, F: 20 }] })), v = c.values!.A;
+    const Fw = Math.hypot(v.Mr / (100 * 100 / 3 + 100 * 100), v.V / 200);
+    expect(c.checks.find((x) => x.id === "weldBase")!.util).toBeCloseTo(Fw / (weldStrength("S355", 5) * 4), 6);
   });
-  it("jäykistelevyn korkeus ja putken pituus tulevat mitoista", () => {
-    expect(gussetHeight(D)).toBe(127); expect(tubeLength(D)).toBe(260 - 15 - 12 - 6);
+  it("putken kyljet: λ = 3,46(h/t − 2)/(π√(E/fy)), jakautuminen katkeaa putken päähän", () => {
+    const b = wallBearing(D);
+    expect(b.lam).toBeCloseTo((3.46 * 18) / (Math.PI * Math.sqrt(210000 / 355)), 6);
+    expect(b.len).toBeCloseTo(80 + 12.5, 6);
+    expect(b.R).toBeCloseTo(b.chi * 355 * 2 * 5 * 92.5, 3);
+    expect(wallBearing(inp({ d: 100 })).len).toBeCloseTo(80 + 25, 6);
   });
   it("suorakaideputki lappeellaan vaihtaa mitat", () => {
     const a = tubeOf(inp({ series: "RHS", tube: "100x60x4" }))!, b = tubeOf(inp({ series: "RHS", tube: "100x60x4", flat: true }))!;
@@ -104,57 +102,50 @@ describe("teräsosat, käsin laskettu", () => {
 });
 
 describe("taipuma", () => {
-  it("paksulla levyllä jää putken osuus: PL³/3EI + PeL²/2EI + kiertymä", () => {
-    const i = inp({ ts: 20 }), Lt = tubeLength(i), EI = 210000 * tubeOf(i)!.Iy, e = 32, P = 1000, M = P * (400 + e);
-    const th = (P * Lt ** 2) / (2 * EI) + (M * Lt) / EI;
-    expect(deflection(i, 0, 1, 400, false).tube).toBeCloseTo((P * Lt ** 3) / (3 * EI) + (M * Lt ** 2) / (2 * EI) + th * (400 + e), 6);
+  const EI = 210000 * tubeOf(D)!.Iy;
+  it("PL³/3EI päässä ja lineaarisuus", () => {
+    expect(deflection(D, 10, false)).toBeCloseTo((10000 * 245 ** 3) / (3 * EI), 9);
+    expect(deflection(inp({ d: 45 }), 10, false)).toBeCloseTo((10000 * 200 ** 3) / (3 * EI) + ((10000 * 200 ** 2) / (2 * EI)) * 45, 9);
   });
-  it("levyn oma taipuma qL⁴/8D ja lineaarisuus", () => {
-    expect(deflection(D, 2, 0, 0, false).plate).toBeCloseTo((0.002 * 400 ** 4) / (8 * (210000 * 216) / (12 * 0.91)), 6);
-    expect(deflection(D, 4, 2, 200, false).total).toBeCloseTo(2 * deflection(D, 2, 1, 200, false).total, 9);
-  });
-  it("ylöspäin vaikuttava tuuli voi määrätä", () => {
-    expect(slsDeflection(inp({ loads: [{ ...row, type: "W", q: -5 }] })).total).toBeLessThan(0);
+  it("ominaisyhdistelmä: määräävä täytenä, muut ψ0, nosto erikseen", () => {
+    const L = [{ ...row, type: "A" as const, F: 10 }, { ...row, type: "S1" as const, F: 4 }];
+    expect(slsDeflection(inp({ loads: L }))).toBeCloseTo(deflection(D, 10 + 0.7 * 4, true), 9);
+    expect(slsDeflection(inp({ loads: [{ ...row, type: "W", F: -50 }] }))).toBeLessThan(0);
   });
 });
 
 describe("koko laskelma", () => {
   it("esimerkki kestää eikä anna virheitä", () => {
     const r = design(D);
-    expect(r.errors).toEqual([]); expect(r.ok).toBe(true); expect(r.checks.every((c) => c.util === null || Number.isFinite(c.util))).toBe(true);
+    expect(r.errors).toEqual([]); expect(r.ok).toBe(true); expect(r.values!.A.F).toBeCloseTo(6750, 6);
+    expect(r.checks.every((c) => c.util === null || Number.isFinite(c.util))).toBe(true);
   });
-  it("käyttöasteet kasvavat kuorman mukana", () => {
-    for (const id of ["tubeM", "weldBase", "cone", "pull", "edge", "boltT", "endPlate", "gusset", "sheetBend", "sheetSpan", "sheetWeld", "defl"]) {
-      const a = util(inp({ loads: [{ ...row, q: 2 }] }), id), b = util(inp({ loads: [{ ...row, q: 4 }] }), id);
-      expect(b, id).toBeGreaterThan(a);
-    }
+  it("käyttöasteet kasvavat kuorman ja ulokkeen mukana", () => {
+    for (const id of ["tubeM", "tubeV", "wall", "weldBase", "cone", "pull", "edge", "basePlate", "defl"])
+      expect(util(inp({ loads: [{ ...row, F: 8 }] }), id), id).toBeGreaterThan(util(inp({ loads: [{ ...row, F: 4 }] }), id));
+    for (const id of ["tubeM", "cone", "pull", "defl"]) expect(util(inp({ L: 500 }), id), id).toBeGreaterThan(util(D, id));
   });
-  it("nostava kuorma mitoittaa alarivin ja yläreunan etäisyyden", () => {
-    const L = [{ ...row, type: "W" as const, q: -8 }];
+  it("nostava kuorma vetää alarivin ja mitoittaa yläreunan", () => {
+    const L = [{ ...row, type: "W" as const, F: -8 }];
     expect(util(inp({ loads: L, cTop: 70 }), "edge")).toBeGreaterThan(util(inp({ loads: L, cTop: 300 }), "edge"));
-    expect(util(inp({ loads: L }), "boltT")).toBeGreaterThan(0);
+    const p = design(inp({ loads: L })).values!.plate;
+    expect(p.Tbot).toBeGreaterThan(p.Ttop);
   });
-  it("kuormat, joita kiinnitys ei kestä, hylätään", () => {
-    expect(design(inp({ loads: [{ ...row, type: "S1", q: 30, F: 5, a: 400 }] })).ok).toBe(false);
+  it("kuorma, jota kiinnitys ei kestä, hylätään", () => {
+    expect(design(inp({ loads: [{ ...row, F: 30 }] })).ok).toBe(false);
   });
   it("luokan 4 putki hylätään", () => {
-    const r = design(inp({ series: "SHS", tube: "100x100x3", tubeGrade: "S460", yTop: 80, p: 230 }));
-    if (r.values && r.values.cls === 4) expect(r.ok).toBe(false);
+    const r = design(inp({ tube: "100x100x3", tubeGrade: "S460", loads: [{ ...row, F: 1 }] }));
+    expect(r.errors).toEqual([]); expect(r.values!.cls).toBe(4); expect(r.ok).toBe(false);
   });
   it("puristava vaakavoima pitkällä putkella pienentää kestävyyttä", () => {
-    const long = { zone: 1000, series: "SHS" as const, tube: "40x40x3", yTop: 50, lg: 60, tg: 6 };
-    const u = (H: number) => util(inp({ ...long, loads: [{ ...row, type: "W", H }] }), "tubeM");
+    const u = (H: number) => util(inp({ L: 1000, tube: "40x40x3", loads: [{ ...row, type: "W", H }] }), "tubeM");
     expect(u(-30)).toBeGreaterThan(u(30));
   });
   it("mahdottomat mitat annetaan virheinä", () => {
-    expect(validate(inp({ yTop: 55 })).join()).toContain("yläruuvit osuvat");
     expect(validate(inp({ s1: 100, s2: 100 })).join()).toContain("mutteri osuu");
-    expect(validate(inp({ zone: 100, te: 40, tb: 40 })).join()).toContain("pituutta");
+    expect(validate(inp({ d: 230 })).join()).toContain("osuu pohjalevyyn");
     expect(validate(inp({ tube: "olematon" }))).toHaveLength(1);
     expect(validate(inp({ L: NaN })).length).toBeGreaterThan(0);
-  });
-  it("ilman jäykistelevyä päätylevy taipuu enemmän", () => {
-    expect(design(inp({ gusset: false })).checks.some((c) => c.id === "gusset")).toBe(false);
-    expect(util(inp({ gusset: false, te: 6 }), "endPlate")).toBeGreaterThan(0);
   });
 });

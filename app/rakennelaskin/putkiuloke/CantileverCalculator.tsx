@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AS } from "@/lib/putkiuloke/anchors";
-import { BOLTS, DEFAULT_INPUT, design, tubeOf, validate, type BoltClass, type CantileverInput, type LoadLine } from "@/lib/putkiuloke/design";
+import { DEFAULT_INPUT, design, tubeOf, validate, type CantileverInput, type LoadLine } from "@/lib/putkiuloke/design";
 import { LOAD_TYPES, type LoadType } from "@/lib/seina/loads";
 import { CONCRETES } from "@/lib/seina/materials";
 import { STEELS, type Steel } from "@/lib/teras/materials";
@@ -9,18 +9,18 @@ import { profilesOf } from "@/lib/teras/profiles";
 import { Field, Num, Select } from "../seina/fields";
 import { SideView, Sub } from "./figures";
 
-const KEY = "rakennelaskin.putkiuloke.v1";
+const KEY = "rakennelaskin.putkiuloke.v2";
 const f = (x: number, n = 0) => x.toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 const pct = (u: number) => (Number.isFinite(u) && u < 100 ? `${f(Math.ceil(u * 100 - 1e-9))} %` : "ylittyy");
 const opts = <T extends string>(a: T[]) => a.map((x) => [x, x] as const);
-const BOLT_D = ["10", "12", "16", "20", "24"], ANCHOR_D = Object.keys(AS);
+const ANCHOR_D = Object.keys(AS);
 
 type NumKey = { [K in keyof CantileverInput]: CantileverInput[K] extends number ? K : never }[keyof CantileverInput];
 
 /** Tallennetun syötteen tarkistus: valintakenttien arvojen pitää löytyä luetteloista. */
 function valid(i: CantileverInput) {
-  const steel = [i.tubeGrade, i.sheetGrade, i.plateGrade].every((g) => STEELS.includes(g));
-  return steel && i.concrete in CONCRETES && i.boltClass in BOLTS && BOLT_D.includes(String(i.db)) && i.da in AS && (i.series === "SHS" || i.series === "RHS")
+  const steel = [i.tubeGrade, i.plateGrade].every((g) => STEELS.includes(g));
+  return steel && i.concrete in CONCRETES && i.da in AS && (i.series === "SHS" || i.series === "RHS")
     && Array.isArray(i.loads) && i.loads.every((l) => l && l.type in LOAD_TYPES) && !validate(i).length;
 }
 
@@ -49,7 +49,7 @@ export default function CantileverCalculator() {
   const setLoad = (k: number, p: Partial<LoadLine>) => setI((s) => ({ ...s, loads: s.loads.map((l, n) => (n === k ? { ...l, ...p } : l)) }));
   const num = (k: NumKey, label: string, unit?: string, shown: ReactNode = label) =>
     <Field label={shown} unit={unit}><Num label={label} value={i[k]} onChange={set(k) as (v: number) => void} /></Field>;
-  const steel = (k: "tubeGrade" | "sheetGrade" | "plateGrade", label: string) =>
+  const steel = (k: "tubeGrade" | "plateGrade", label: string) =>
     <Field label={label}><Select<Steel> label={label} value={i[k]} onChange={set(k)} options={opts(STEELS)} /></Field>;
   const setSeries = (series: "SHS" | "RHS") => setI((p) => ({ ...p, series, tube: series === "SHS" ? "100x100x5" : "100x60x4", flat: false }));
 
@@ -66,37 +66,19 @@ export default function CantileverCalculator() {
 
       <div className="cols">
         <section className="inputs" aria-label="Lähtötiedot">
-          <fieldset>
-            <legend>Uloke</legend>
-            <Field label="Tunnus"><input aria-label="Tunnus" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-            {num("zone", "Seinästä hyllylevyyn", "mm")}
-            {num("L", "Hyllyn ulkonema L", "mm")}
-            {num("s", "Kannakeväli", "mm")}
-            <Field label="Putki"><Select label="Putken tyyppi" value={i.series} onChange={setSeries} options={[["SHS", "Neliöputki"], ["RHS", "Suorakaideputki"]]} /></Field>
-            <Field label="Putken koko" unit="mm"><Select label="Putken koko" value={i.tube} onChange={set("tube")} options={opts(profilesOf(i.series, i.forming).map((p) => p.name))} /></Field>
-            {i.series === "RHS" && <Field label="Putken asento"><Select label="Putken asento" value={i.flat ? "l" : "p"} onChange={(x) => set("flat")(x === "l")} options={[["p", "Pystyssä"], ["l", "Lappeellaan"]]} /></Field>}
-            <Field label="Valmistus"><Select label="Putken valmistus" value={i.forming} onChange={set("forming")} options={[["cold", "Kylmämuovattu"], ["hot", "Kuumamuovattu"]]} /></Field>
-            {steel("tubeGrade", "Putken teräs")}
-            {num("aw", "Putken hitsien a-mitta", "mm")}
-            <Field label="Seuraamusluokka">
-              <Select label="Seuraamusluokka" value={String(i.KFI)} onChange={(x) => set("KFI")(Number(x))} options={[["1.1", "CC3, KFI 1,1"], ["1", "CC2, KFI 1,0"], ["0.9", "CC1, KFI 0,9"]]} />
-            </Field>
-            <Field label="Taipumaraja"><Select label="Taipumaraja" value={String(i.deflLimit)} onChange={(x) => set("deflLimit")(Number(x))} options={["50", "75", "100", "150", "200"].map((x) => [x, `1/${x} mitasta`] as const)} /></Field>
-          </fieldset>
-
           <fieldset className="loads">
-            <legend>Ominaiskuormat</legend>
+            <legend>Kuorma putken päässä</legend>
             <div className="scroll">
               <table className="beam-loads uloke-loads">
                 <thead>
-                  <tr><th>Nimi</th><th>Tyyppi</th><th>Hylly q<small>kN/m²</small></th><th>Piste F<small>kN</small></th><th>F:n etäisyys a<small>mm levystä</small></th><th>Vaaka H<small>kN/kannake</small></th><th><span className="sr">Poista</span></th></tr>
+                  <tr><th>Nimi</th><th>Tyyppi</th><th>Pysty F<small>kN/kannake</small></th><th>Vaaka H<small>kN/kannake</small></th><th><span className="sr">Poista</span></th></tr>
                 </thead>
                 <tbody>
                   {i.loads.map((l, k) => (
                     <tr key={k}>
                       <td><input aria-label={`Kuorman ${k + 1} nimi`} value={l.name} onChange={(e) => setLoad(k, { name: e.target.value })} /></td>
                       <td><Select<LoadType> label={`Kuorman ${k + 1} tyyppi`} value={l.type} onChange={(type) => setLoad(k, { type })} options={(Object.keys(LOAD_TYPES) as LoadType[]).map((t) => [t, LOAD_TYPES[t].label] as const)} /></td>
-                      {([["q", "pintakuorma"], ["F", "pistekuorma"], ["a", "pistekuorman etäisyys"], ["H", "vaakavoima"]] as const).map(([c, t]) => (
+                      {([["F", "pystykuorma"], ["H", "vaakavoima"]] as const).map(([c, t]) => (
                         <td key={c}><Num label={`Kuorman ${k + 1} ${t}`} value={l[c]} onChange={(x) => setLoad(k, { [c]: x })} /></td>
                       ))}
                       <td><button className="del" aria-label={`Poista kuorma ${l.name}`} onClick={() => setI((s) => ({ ...s, loads: s.loads.filter((_, n) => n !== k) }))}>×</button></td>
@@ -105,42 +87,37 @@ export default function CantileverCalculator() {
                 </tbody>
               </table>
             </div>
-            <button className="add" disabled={i.loads.length >= 8} onClick={() => setI((s) => ({ ...s, loads: [...s.loads, { name: "Kuorma", type: "G", q: 0, F: 0, a: 0, H: 0 }] }))}>Lisää kuorma</button>
-            <p className="hint">Alaspäin ja ulospäin vaikuttava kuorma on positiivinen, tuulen imu hyllyn alta ylöspäin negatiivinen. Pistekuorma lasketaan kannakkeen kohdalle ja hyllylevylle pahimpaan kohtaan. Vaakavoima vaikuttaa putken akselilla. Teräsosien omapaino lisätään automaattisesti.</p>
+            <button className="add" disabled={i.loads.length >= 8} onClick={() => setI((s) => ({ ...s, loads: [...s.loads, { name: "Kuorma", type: "G", F: 0, H: 0 }] }))}>Lisää kuorma</button>
+            <p className="hint">Anna ominaiskuormat yhtä kannaketta kohti. Alaspäin ja ulospäin vaikuttava kuorma on positiivinen. Betonisokkelin kuorma on 25 kN/m³ · leveys · korkeus · kannakeväli. Esimerkiksi 120 × 800 mm sokkeli ja 2 m kannakeväli antavat 4,8 kN. Teräsosien omapaino lisätään automaattisesti.</p>
+            <div className="uloke-place">
+              {num("d", "Kuorman etäisyys putken päästä", "mm")}
+              {num("ss", "Kuorman tukipituus putkella", "mm")}
+            </div>
           </fieldset>
 
           <fieldset>
-            <legend>Hyllylevy</legend>
-            {num("ts", "Levyn paksuus", "mm")}
-            {steel("sheetGrade", "Hyllylevyn teräs")}
-            {num("sheetTop", "Yläreunasta yläruuviin", "mm")}
-            {num("low", "Alaruuvista kulmaan", "mm")}
-            {num("lip", "Reunataite", "mm")}
-            {num("inner", "Laippa sisäänpäin", "mm")}
-            {num("as", "Kulmahitsi a, molemmin puolin", "mm")}
+            <legend>Uloke</legend>
+            <Field label="Tunnus"><input aria-label="Tunnus" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            {num("L", "Seinästä putken päähän L", "mm")}
+            <Field label="Putki"><Select label="Putken tyyppi" value={i.series} onChange={setSeries} options={[["SHS", "Neliöputki"], ["RHS", "Suorakaideputki"]]} /></Field>
+            <Field label="Putken koko" unit="mm"><Select label="Putken koko" value={i.tube} onChange={set("tube")} options={opts(profilesOf(i.series, i.forming).map((p) => p.name))} /></Field>
+            {i.series === "RHS" && <Field label="Putken asento"><Select label="Putken asento" value={i.flat ? "l" : "p"} onChange={(x) => set("flat")(x === "l")} options={[["p", "Pystyssä"], ["l", "Lappeellaan"]]} /></Field>}
+            <Field label="Valmistus"><Select label="Putken valmistus" value={i.forming} onChange={set("forming")} options={[["cold", "Kylmämuovattu"], ["hot", "Kuumamuovattu"]]} /></Field>
+            {steel("tubeGrade", "Putken teräs")}
+            {num("aw", "Putken hitsin a-mitta", "mm")}
+            <Field label="Seuraamusluokka">
+              <Select label="Seuraamusluokka" value={String(i.KFI)} onChange={(x) => set("KFI")(Number(x))} options={[["1.1", "CC3, KFI 1,1"], ["1", "CC2, KFI 1,0"], ["0.9", "CC1, KFI 0,9"]]} />
+            </Field>
+            <Field label="Taipumaraja"><Select label="Taipumaraja" value={String(i.deflLimit)} onChange={(x) => set("deflLimit")(Number(x))} options={["100", "150", "200", "250", "300", "400"].map((x) => [x, `L/${x}`] as const)} /></Field>
           </fieldset>
 
-          <fieldset>
-            <legend>Päätylevy ja ruuvit</legend>
-            {num("be", "Päätylevyn leveys", "mm")}
-            {num("te", "Päätylevyn paksuus", "mm")}
-            {num("p", "Ruuvirivien väli", "mm")}
-            {num("w", "Ruuvien vaakaväli", "mm")}
-            {num("yTop", "Yläruuvi putken akselista", "mm")}
-            {num("exT", "Päätylevyn yläreunasta ruuviin", "mm")}
-            {num("exB", "Päätylevyn alareunasta ruuviin", "mm")}
-            <Field label="Ruuvit, 4 kpl"><Select label="Ruuvikoko" value={String(i.db)} onChange={(x) => set("db")(Number(x))} options={BOLT_D.map((x) => [x, `M${x}`] as const)} /></Field>
-            <Field label="Ruuvien lujuus"><Select<BoltClass> label="Ruuvien lujuusluokka" value={i.boltClass} onChange={set("boltClass")} options={opts(Object.keys(BOLTS) as BoltClass[])} /></Field>
-            <Field label="Jäykistelevy putken alla"><Select label="Jäykistelevy putken alla" value={i.gusset ? "k" : "e"} onChange={(x) => set("gusset")(x === "k")} options={[["k", "On"], ["e", "Ei"]]} /></Field>
-            {i.gusset && <>{num("lg", "Jäykistelevyn pituus", "mm")}{num("tg", "Jäykistelevyn paksuus", "mm")}{num("ag", "Jäykistelevyn hitsi a, molemmin puolin", "mm")}</>}
-          </fieldset>
 
           <fieldset>
             <legend>Pohjalevy ja betoni</legend>
             {num("hb", "Pohjalevyn korkeus", "mm")}
             {num("bb", "Pohjalevyn leveys", "mm")}
             {num("tb", "Pohjalevyn paksuus", "mm")}
-            {steel("plateGrade", "Levyjen teräs")}
+            {steel("plateGrade", "Pohjalevyn teräs")}
             <Field label="Betoni"><Select label="Betoni" value={i.concrete} onChange={set("concrete")} options={opts(Object.keys(CONCRETES))} /></Field>
             {num("hc", "Seinän paksuus", "mm")}
             {num("cTop", "Yläankkurista betonin reunaan", "mm")}
@@ -187,7 +164,7 @@ export default function CantileverCalculator() {
                 <span>Suurin käyttöaste {pct(r.maxUtil)}. {r.ok ? "Tulos pätee vain annetuilla ankkurin arvoilla." : `Ei täyty: ${r.checks.filter((c) => !c.ok).map((c) => c.title.toLowerCase()).join("; ")}.`}</span>
               </div>
               {r.warnings.length > 0 && <ul className="warn">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-              <SideView i={i} />
+              <SideView i={i} v={v} />
               <h2>Tarkistukset</h2>
               <div className="checks">
                 {r.checks.map((c) => (
@@ -201,27 +178,22 @@ export default function CantileverCalculator() {
               <h2>Laskennan välitulokset</h2>
               <dl>
                 {([
-                  ["Seinään siirtyvä momentti, murtorajatila", `${f(v.Mw / 1e6, 2)} kNm`],
-                  ["Seinään siirtyvä leikkausvoima", `${f(v.Vw / 1e3, 2)} kN`],
-                  ["Suurin vaakavoima", `${f(v.Hmax / 1e3, 2)} kN`],
+                  ["Seinään siirtyvä momentti, murtorajatila", `${f(v.A.M / 1e6, 2)} kNm`],
+                  ["Seinään siirtyvä leikkausvoima", `${f(v.A.V / 1e3, 2)} kN`],
+                  ["Seinään siirtyvä vaakavoima", `${f(v.A.H / 1e3, 2)} kN`],
                   ["Momentin määräävä yhdistelmä", v.combo],
-                  ["Teräsosien omapaino kannaketta kohti", `${f(v.self / 1e3, 2)} kN`],
+                  ["Teräsosien omapaino", `${f(v.self / 1e3, 2)} kN`],
                   ["Yläankkurien veto yhteensä", `${f(v.plate.Ttop / 1e3, 2)} kN`],
                   ["Ala-ankkurien veto yhteensä", `${f(v.plate.Tbot / 1e3, 2)} kN`],
                   ["Puristusvyöhykkeen korkeus pohjalevyn alla", `${f(v.plate.x)} mm`],
-                  ["Putken pituus levyjen välissä", `${f(v.Lt)} mm`],
                   ["Putken poikkileikkausluokka", `${v.cls}`],
                   ["Putken paino", `${f(tube!.mass, 1)} kg/m`],
-                  ["Taipumasta putken osuus", `${f(v.defl.tube, 1)} mm`],
-                  ["Taipumasta levyn kiertymä kannakkeella", `${f(v.defl.local, 1)} mm`],
-                  ["Taipumasta levyn vääntö kannakkeiden välillä", `${f(v.defl.twist, 1)} mm`],
-                  ["Taipumasta hyllyn oma taipuma", `${f(v.defl.plate, 1)} mm`],
                 ] as [string, string][]).map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}
               </dl>
             </>
           )}
           <h2>Rajaukset</h2>
-          <p className="hint">Laskuri koskee kannaketta, jossa neliö- tai suorakaideputki on hitsattu kohtisuoraan pohjalevyyn ja hyllylevy jatkuu yhtenäisenä useamman kannakkeen yli. Pohjalevy on suoraan betonia vasten ilman jälkivalua. Laskuri ei tarkista seinän omaa kestävyyttä, seinän suuntaista vaakavoimaa, levyn vapaata päätä tai saumaa, väsymistä, paloa, korroosiota, kylmäsiltaa eikä ankkurien siirtymää. Ankkurit ovat jälkiasennettuja, eikä niille oleteta lisäraudoitusta. Rakennesuunnittelija vastaa tulosten tarkistamisesta.</p>
+          <p className="hint">Laskuri koskee kannaketta, jossa neliö- tai suorakaideputki on hitsattu kohtisuoraan pohjalevyyn. Pohjalevy on suoraan betonia vasten ilman jälkivalua. Kuorma oletetaan tuetuksi putken koko leveydeltä ja keskelle putkea, joten laskuri ei käsittele vääntöä eikä seinän suuntaista vaakavoimaa. Se ei tarkista kuormaa tuovaa rakennetta, kuten sokkelia, sen kiinnitystä putkeen, seinän omaa kestävyyttä, väsymistä, paloa eikä korroosiota. Taipuma olettaa kiinnityksen jäykäksi: ankkurien siirtymä tulee lisäksi. Ankkurit ovat jälkiasennettuja, eikä niille oleteta lisäraudoitusta. Rakennesuunnittelija vastaa tulosten tarkistamisesta.</p>
         </section>
       </div>
     </main>

@@ -26,7 +26,7 @@ export default function Page() {
       </Link>
       <Link className="tile" href="/rakennelaskin/putkiuloke">
         <strong>Teräsputkiuloke</strong>
-        <span>Betoniseinään ankkuroitu putkikannake, jonka päässä on pultattu hyllylevy: putki, levyt, hitsit, ruuvit, ankkurit ja taipuma. SFS-EN 1993-1-1, 1993-1-8 ja 1992-4.</span>
+        <span>Betoniseinään ankkuroitu putkikannake, jonka päässä on kuorma, esimerkiksi betonisokkeli: putki, hitsi, pohjalevy, ankkurit ja taipuma. SFS-EN 1993-1-1, 1993-1-8 ja 1992-4.</span>
       </Link>
     </main>
   );
