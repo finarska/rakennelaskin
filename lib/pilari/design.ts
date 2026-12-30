@@ -6,7 +6,7 @@
  * Pyöreässä pilarissa on yksi suunta, johon molempien suuntien momentit yhdistetään resultantiksi.
  */
 import { COVER_DUR, lateral, type Check, type Exposure } from "../seina/design";
-import { LOAD_TYPES, ulsCombos, type Combo, type LoadType } from "../seina/loads";
+import { LOAD_TYPES, fireCombos, ulsCombos, type Combo, type LoadType } from "../seina/loads";
 import { CONCRETES, ES, creepCoefficient, type Cement } from "../seina/materials";
 import { interactionCurve, mRd, nRdMax, type Section } from "../seina/section";
 
@@ -142,22 +142,6 @@ function crossWind(i: ColumnInput, f: number[]) {
   const acts = (a: AxisLoad) => a.Mt !== 0 || (i.cantilever ? a.H !== 0 : a.Mb !== 0) || a.q !== 0;
   const on = i.loads.filter((l, k) => l.type === "W" && f[k] > 0);
   return i.biaxial && on.some((l) => acts(l.h) && !acts(l.b)) && on.some((l) => acts(l.b) && !acts(l.h));
-}
-
-/** Palotilanteen yhdistelmät: määräävä lumi tai tuuli ψ1, muut ψ2 (EN 1991-1-2 4.3.1(2), FI). */
-export function fireCombos(rows: { type: LoadType }[]): Combo[] {
-  const psi1: Partial<Record<LoadType, number>> = { S1: 0.4, S2: 0.5, W: 0.2 };
-  const q = rows.map((r, k) => (r.type !== "G" ? k : -1)).filter((k) => k >= 0);
-  const out: Combo[] = [];
-  for (let m = 0; m < 1 << q.length; m++) {
-    const on = q.filter((_, k) => m & (1 << k));
-    for (const lead of [null, ...new Set(on.map((k) => rows[k].type).filter((t) => psi1[t]))]) {
-      const f: number[] = rows.map((r) => (r.type === "G" ? 1 : 0));
-      for (const k of on) f[k] = rows[k].type === lead ? psi1[lead]! : LOAD_TYPES[rows[k].type].psi2;
-      out.push({ label: "Palotilanne", f, gSelf: 1 });
-    }
-  }
-  return out;
 }
 
 interface Axis {

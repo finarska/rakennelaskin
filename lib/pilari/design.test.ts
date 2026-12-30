@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { fireCombos } from "../seina/loads";
 import { forces, mRd, nRdMax, type Section } from "../seina/section";
-import { DEFAULT_INPUT, biaxialExponent, designColumn, emptyLoad, fireCombos, fireResistance, suggest, type ColumnInput } from "./design";
+import { DEFAULT_INPUT, biaxialExponent, designColumn, emptyLoad, fireResistance, suggest, type ColumnInput } from "./design";
 
 const A = (p = {}) => ({ Mt: 0, Mb: 0, H: 0, q: 0, ...p });
 const col = (p: Partial<ColumnInput>): ColumnInput => ({ ...DEFAULT_INPUT, fire: "-", ...p });

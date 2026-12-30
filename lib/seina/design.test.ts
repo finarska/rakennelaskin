@@ -100,6 +100,17 @@ describe("seinän mitoitus", () => {
     const r = designWall(wall({ loads: [row({ N: 300 })] }));
     for (const p of r.points) expect(p.M).toBeGreaterThanOrEqual(p.N * 0.02 - 1e-6);
   });
+  it("palotilanteen μfi lasketaan palotilanteen kuormista, ei likiarvosta 0,7", () => {
+    // Matala seinä, pelkkä pysyvä kuorma. Käsin: N = G + omapaino, M/N = max(ei + e2; 20 mm) vakiona kestävyyteen asti
+    const i = wall({ lw: 1000, loads: [row({ N: 1500 })] });
+    const c = designWall(i).checks.find((x) => x.id === "fire")!;
+    const mu = Number(c.value.match(/μfi = (\d,\d+)/)![1].replace(",", "."));
+    const As = (Math.PI * 25 * 1000) / 200;
+    const s: Section = { b: 1000, h: 200, fcd: 17, fyd: 500 / 1.15, layers: [{ y: 38, As }, { y: 162, As }] };
+    const NRd = 1505 / mu;
+    expect(mRd(s, NRd * 1e3)! / 1e6 / (NRd * 0.02)).toBeGreaterThan(0.9);
+    expect(mRd(s, NRd * 1e3)! / 1e6 / (NRd * 0.02)).toBeLessThan(1.1);
+  });
   it("ylikuormitettu seinä hylätään", () => {
     const r = designWall(wall({ loads: [row({ N: 9000 })] }));
     expect(r.ok).toBe(false);

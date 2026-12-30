@@ -3,7 +3,7 @@
  * SFS-EN 1992-1-1 + Suomen kansallinen liite; palomitoitus taulukko 5.4, SFS-EN 1992-1-2.
  */
 import { CONCRETES, ES, creepCoefficient, type Cement } from "./materials";
-import { LOAD_TYPES, ulsCombos, type Combo, type LoadRow } from "./loads";
+import { LOAD_TYPES, fireCombos, ulsCombos, type Combo, type LoadRow } from "./loads";
 import { interactionCurve, mRd, nRdMax, type Section } from "./section";
 
 export type Exposure = "X0" | "XC1" | "XC2" | "XC3/XC4" | "XD1/XS1" | "XD2/XS2" | "XD3/XS3";
@@ -186,7 +186,8 @@ export function designWall(i: WallInput): WallResult {
     return m === null || m <= 0 ? { MRd: 0, util: Infinity } : { MRd: m / 1e6, util: M / (m / 1e6) };
   };
 
-  const analyse = (c: Combo, dir: number): SectionResult[] => {
+  // alwaysSlender: 2. kertaluvun vaikutus mukaan myös, kun λ ≤ λlim (palotilanteen pienellä NEd,fi:llä λlim on suuri)
+  const analyse = (c: Combo, dir: number, alwaysSlender = false): SectionResult[] => {
     const res: SectionResult[] = [];
     // Päät: 1. kertaluvun momentti
     for (const [xi, where] of [[0, "Yläpää"], [1, "Alapää"]] as const) {
@@ -211,7 +212,7 @@ export function designWall(i: WallInput): WallResult {
         const M01 = Math.abs(Mt) < Math.abs(Mb) ? Mt : Mb, M02s = M01 === Mt ? Mb : Mt;
         const rm = hasLateral || M02 <= (Np * ei) / 1000 ? 1 : M01 / M02s;
         lambdaLim = (20 * (1 / (1 + 0.2 * phiEf)) * Math.sqrt(1 + 2 * omega) * (1.7 - rm)) / Math.sqrt(n); // (5.13N)
-        slender = lambda > lambdaLim;
+        slender = alwaysSlender || lambda > lambdaLim;
         if (slender) {
           const nu = 1 + omega;
           Kr = Math.max(0, Math.min(1, (nu - n) / (nu - 0.4))); // (5.36)
@@ -228,7 +229,6 @@ export function designWall(i: WallInput): WallResult {
   const combos = ulsCombos(i.loads, i.KFI);
   let points: SectionResult[] = [];
   let shear = { util: 0, V: 0, VRd: 0, combo: "" };
-  let Nmax = 0;
   const rhoL = Math.min(0.02, As1 / (b * d));
   const k = Math.min(2, 1 + Math.sqrt(200 / d));
   const dirs = i.loads.some((l) => l.type === "W" && (l.qTop !== 0 || l.qBot !== 0)) ? [1, -1] : [1];
@@ -236,7 +236,6 @@ export function designWall(i: WallInput): WallResult {
     points.push(...analyse(c, dir));
     for (const xi of [0, 1]) {
       const N = Nat(c.f, c.gSelf, xi);
-      Nmax = Math.max(Nmax, N);
       const V = Math.abs(Vat(c.f, xi, dir));
       const scp = Math.min(0.2 * fcd, (N * 1e3) / Ac);
       const vRd = Math.max((0.18 / gc) * k * Math.cbrt(100 * rhoL * fck), 0.035 * k ** 1.5 * Math.sqrt(fck)) + 0.15 * scp; // (6.2)
@@ -286,8 +285,18 @@ export function designWall(i: WallInput): WallResult {
 
   // Palo
   if (i.fire !== "-") {
-    // ηfi = 0,7 yksinkertaistuksena (EN 1992-1-2 2.4.2(3)); kestävyyden käyttöasteena suurin MRT-käyttöaste
-    const mu = 0.7 * Math.max(governing.util, Nmax / NRd0);
+    // Likiarvoa ηfi = 0,7 ei käytetä Suomessa (EN 1992-1-2 2.4.2(3), FI): kuormat lasketaan palotilanteen yhdistelmistä.
+    // μfi = NEd,fi/NRd, kun epäkeskisyys pysyy samana: haetaan kerroin t, jolla kestävyys saavutetaan
+    const fp = dedupe(fireCombos(i.loads).flatMap((c) => dirs.flatMap((dir) => analyse(c, dir, true))));
+    const mu = Math.max(...fp.map((p) => {
+      if (p.N <= 0) return p.util;
+      let lo = 0, hi = (NRd0 / p.N) * 1.01;
+      for (let k = 0; k < 40; k++) {
+        const t = (lo + hi) / 2;
+        if (utilOf(p.N * t, p.M * t).util <= 1) lo = t; else hi = t;
+      }
+      return lo > 0 ? 1 / lo : Infinity;
+    }));
     const row = FIRE_TABLE[i.fire];
     const [hReq, aReq] = row[(mu <= 0.35 ? 0 : 2) + (i.fireSides - 1)];
     const a = i.twoLayers ? a1 : i.h / 2;

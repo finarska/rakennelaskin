@@ -25,7 +25,7 @@ npm run build
 | Leikkaus tasoa vastaan | 6.2.2, VRd,c |
 | Raudoitus | 9.6, As,vmax = 0,06·Ac (FI) |
 | Betonipeite | 4.4.1, cmin,dur Suomen taulukosta |
-| Palo | EN 1992-1-2 taulukko 5.4, ηfi = 0,7 |
+| Palo | EN 1992-1-2 taulukko 5.4, kuormat palotilanteen yhdistelmistä (ψ1/ψ2, FI) |
 
 Rajaus: jäykistetty seinä, 1 m kaista, nivelpäinen momenttikuvio. Ei tarkista seinän tason suuntaista leikkausta, pistekuormia, aukon pieliä, halkeamaleveyttä, ankkurointia eikä jatkoksia.
 
