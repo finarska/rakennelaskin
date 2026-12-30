@@ -58,46 +58,92 @@ function Direction({ d, i }: { d: WindDir; i: WindInput }) {
   );
 }
 
-interface HeightInput { z: number[]; cp: number }
-const HEIGHTS: HeightInput = { z: [2, 5, 10, 15, 20], cp: 1 };
-const okZ = (z: number) => Number.isFinite(z) && z >= 0 && z <= 200;
+const CASES = ["h ≤ b", "b < h ≤ 2b", "h > 2b"] as const;
+const CASE_TEXT = [
+  "Korkeus on enintään leveyden suuruinen, joten koko seinälle käytetään seinän yläreunan painetta.",
+  "Korkeus on 1–2 kertaa leveys. Alaosalle leveyden b korkeuteen asti käytetään korkeuden b painetta ja yläosalle seinän yläreunan painetta.",
+  "Korkeus on yli kaksi kertaa leveys. Alimman ja ylimmän osan korkeus on b. Niiden välissä kullekin vyöhykkeelle käytetään sen oman yläreunan painetta.",
+];
+const caseOf = (h: number, b: number) => (h <= b ? 0 : h <= 2 * b ? 1 : 2);
 
-/** Puuskanopeuspaine ja tuulenpaine w = cp·qp(z) vapaasti valituilla korkeuksilla, rakennuksen mitoista riippumatta. */
-function Heights({ i }: { i: WindInput }) {
-  const [s, set] = useStored<HeightInput>("kuormalaskin.tuuli.korkeudet.v1", HEIGHTS, (v) => Array.isArray(v.z) && v.z.length > 0 && v.z.length <= 20 && v.z.every(okZ) && Number.isFinite(v.cp));
-  const ok = i.vb >= 10 && i.vb <= 50 && i.co >= 1 && i.co <= 2, q = (z: number) => gust(z, i.terrain, i.vb, i.co);
-  const zs = s.z.filter(okZ), top = Math.max(...zs, 5), qTop = ok ? q(top).qp : 1;
-  const X = (p: number) => 60 + (p / qTop) * 380, Y = (z: number) => 230 - (z / top) * 210;
-  const curve = Array.from({ length: 61 }, (_, k) => (k * top) / 60);
+/** Kuvan 7.4 kolme tapausta rinnakkain, voimassa oleva korostettuna. */
+function Cases({ active }: { active: number }) {
+  const parts = [[52], [52, 28], [40, 14, 14, 40]]; // osien korkeudet alhaalta ylös
+  return (
+    <svg viewBox="0 0 520 158" role="img" aria-label={`Vyöhykejaon kolme tapausta, voimassa ${CASES[active]}`}>
+      {parts.map((hs, n) => {
+        const x = 40 + n * 170, w = [80, 52, 40][n], on = n === active;
+        let y = 124;
+        return <g key={n} opacity={on ? 1 : 0.4}>
+          {hs.map((t, m) => {
+            y -= t;
+            const q = 26 + ((124 - y) / 108) * 30, x2 = x + w + 12;
+            return <g key={m}>
+              <rect className="steel" x={x} y={y} width={w} height={t} style={{ strokeWidth: 1 }} />
+              {(n < 2 || m === 0 || m === hs.length - 1) && <text x={x + w / 2} y={y + t / 2 + 4} textAnchor="middle">{n === 0 ? "h" : n === 1 && m === 1 ? "h − b" : "b"}</text>}
+              <rect className="load" x={x2} y={y} width={q} height={t} style={{ strokeWidth: 1.5, fill: "var(--s2)", fillOpacity: 0.25 }} />
+            </g>;
+          })}
+          <text className={on ? "load-text" : undefined} x={x + w / 2 + 20} y={148} textAnchor="middle">{CASES[n]}</text>
+        </g>;
+      })}
+    </svg>
+  );
+}
+
+/** Tuulenpuoleinen seinä edestä ja paine korkeuden mukaan: porras = mitoituksessa käytettävä, katkoviiva = qp(z). */
+function Elevation({ d, i, cp }: { d: WindDir; i: WindInput; cp: number }) {
+  const k = Math.min(190 / d.b, 230 / i.h), w = Math.max(d.b * k, 44), H = Math.max(i.h * k, 90), distorted = w !== d.b * k || H !== i.h * k;
+  const base = 24 + H, Y = (z: number) => base - (z / i.h) * H, xw = 64 + (190 - w) / 2, x0 = 300, qm = d.strips[d.strips.length - 1].qp, X = (q: number) => x0 + (q / qm) * 120;
+  const curve = Array.from({ length: 61 }, (_, n) => (n * i.h) / 60);
+  let lastY = Infinity;
+  return (
+    <figure>
+      <figcaption>Tuuli sivua {d.key.toUpperCase()} vastaan: b = {fmt(d.b, 1)} m, h = {fmt(i.h, 1)} m, {CASES[caseOf(i.h, d.b)]}</figcaption>
+      <div className="legend"><span><b className="k-box" style={{ background: "var(--s2)" }} />Käytettävä paine</span><span><b className="k-limit" />Paine korkeuden mukaan ilman vyöhykejakoa</span></div>
+      <svg viewBox={`0 0 520 ${base + 34}`} role="img" aria-label={`Korkeusvyöhykkeet: ${d.strips.map((s) => `${fmt(s.z1, 1)}–${fmt(s.z2, 1)} m ${fmt(cp * s.qp)} kN/m²`).join(", ")}`}>
+        {d.strips.map((s, n) => {
+          const y = Y(s.z2), t = Y(s.z1) - y, label = t >= 13, showZ = lastY - y >= 13;
+          if (showZ) lastY = y;
+          return <g key={n}>
+            <rect className="steel" x={xw} y={y} width={w} height={t} style={{ strokeWidth: 1, fillOpacity: 0.15 + (0.45 * (n + 1)) / d.strips.length }} />
+            <path className="grid" d={`M${xw + w} ${y}H${x0}`} />
+            {showZ && <text x={xw - 8} y={y + 4} textAnchor="end">{fmt(s.z2, 1)} m</text>}
+            <rect className="load" x={x0} y={y} width={X(s.qp) - x0} height={t} style={{ strokeWidth: 1.5, fill: "var(--s2)", fillOpacity: 0.25 }} />
+            {label && <text className="load-text" x={X(s.qp) + 8} y={y + t / 2 + 4}>{fmt(cp * s.qp)} kN/m²</text>}
+          </g>;
+        })}
+        <path className="limit" fill="none" d={`M${curve.map((z) => `${X(gust(z, i.terrain, i.vb, i.co).qp)} ${Y(z)}`).join("L")}`} />
+        <path className="axis" d={`M40 ${base}H440`} />
+        <path className="dim" style={{ strokeWidth: 1 }} d={`M${xw} ${base + 10}H${xw + w}M${xw} ${base + 6}v8M${xw + w} ${base + 6}v8`} />
+        <text x={xw + w / 2} y={base + 27} textAnchor="middle">b = {fmt(d.b, 1)} m</text>
+      </svg>
+      {distorted && <p className="hint">Seinän leveys ja korkeus on piirretty eri mittakaavassa.</p>}
+    </figure>
+  );
+}
+
+/** Tuulenpaine korkeusvyöhykkeittäin, 7.2.2(1) ja kuva 7.4. Vyöhykkeet määrää leveys b, ei kerrosjako. */
+function Heights({ i, dirs }: { i: WindInput; dirs: WindDir[] | null }) {
+  const [s, set] = useStored("kuormalaskin.tuuli.painekerroin.v1", { cp: 1 }, (v) => Number.isFinite(v.cp));
+  const cp = Number.isFinite(s.cp) ? s.cp : 1;
   return (
     <fieldset className="loads">
       <legend>Tuulenpaine eri korkeuksilla</legend>
-      <div className="uloke-place" style={{ clear: "both", margin: "0 0 12px" }}><Field label={<>Painekerroin c<sub>p</sub></>}><Num label="Painekerroin cp" value={s.cp} onChange={(cp) => set((p) => ({ ...p, cp }))} /></Field></div>
-      <div className="scroll"><table className="load-table heights">
-        <thead><tr><th>Korkeus z<small>m</small></th><th>v<sub>m</sub>(z)<small>m/s</small></th><th>I<sub>v</sub>(z)</th><th>q<sub>p</sub>(z)<small>kN/m²</small></th><th>w = c<sub>p</sub> · q<sub>p</sub><small>kN/m²</small></th><th><span className="sr">Poista</span></th></tr></thead>
-        <tbody>{s.z.map((z, k) => {
-          const g = ok && okZ(z) ? q(z) : null;
-          return <tr key={k}>
-            <td><Num label={`Korkeus ${k + 1}`} value={z} onChange={(x) => set((p) => ({ ...p, z: p.z.map((y, n) => (n === k ? x : y)) }))} /></td>
-            <td>{g ? fmt(g.vm, 1) : "–"}</td><td>{g ? fmt(g.Iv, 3) : "–"}</td><td>{g ? fmt(g.qp) : "–"}</td><td><strong>{g && Number.isFinite(s.cp) ? fmt(s.cp * g.qp) : "–"}</strong></td>
-            <td><button className="del" aria-label={`Poista korkeus ${k + 1}`} disabled={s.z.length < 2} onClick={() => set((p) => ({ ...p, z: p.z.filter((_, n) => n !== k) }))}>×</button></td>
-          </tr>;
-        })}</tbody>
-      </table></div>
-      <button className="add" disabled={s.z.length >= 20} onClick={() => set((p) => ({ ...p, z: [...p.z, Math.min(200, Math.max(0, ...p.z.filter(okZ)) + 5)] }))}>Lisää korkeus</button>
-      {ok && <figure>
-        <figcaption>Puuskanopeuspaine q<sub>p</sub>(z), kN/m²</figcaption>
-        <svg viewBox="0 0 520 250" role="img" aria-label={`Puuskanopeuspaine: ${zs.map((z) => `${fmt(z, 1)} m ${fmt(q(z).qp)} kN/m²`).join(", ")}`}>
-          <path className="wash" d={`M60 230${curve.map((z) => `L${X(q(z).qp)} ${Y(z)}`).join("")}L60 ${Y(top)}Z`} />
-          <path className="axis" d="M60 14V230H450" fill="none" />
-          <path className="cap" d={`M${curve.map((z) => `${X(q(z).qp)} ${Y(z)}`).join("L")}`} />
-          {[...new Set(zs)].sort((a, b) => a - b).reduce<number[]>((a, z) => (a.length && Y(a[a.length - 1]) - Y(z) < 14 ? a : [...a, z]), []).map((z) => <g key={z}>
-            <circle className="pt" cx={X(q(z).qp)} cy={Y(z)} r={4.5} />
-            <text x={52} y={Y(z) + 4} textAnchor="end">{fmt(z, z % 1 ? 1 : 0)} m</text><text className="load-text" x={X(q(z).qp) + 10} y={Y(z) + 4}>{fmt(q(z).qp)}</text>
-          </g>)}
-        </svg>
-      </figure>}
-      <p className="hint">Maasto ja tuulennopeus otetaan yllä olevista tiedoista. Arvolla c<sub>p</sub> = 1 tulos on puuskanopeuspaine. Esimerkiksi tuulenpuoleisella seinällä ulko- ja sisäpuolinen kerroin yhdessä ovat noin 0,8 + 0,3 = 1,1. Korkeuden {TERRAINS[i.terrain].zmin} m alapuolella paine on vakio tässä maastoluokassa.</p>
+      <p className="hint" style={{ clear: "both", margin: "0 0 12px" }}>Painetta ei porrasteta kerroksittain. Vyöhykkeet määräytyvät tuulta vastaan olevan leveyden b ja korkeuden h suhteesta, ja koko vyöhykkeelle käytetään sen yläreunan painetta, joka on vyöhykkeen suurin (EN 1991-1-4, 7.2.2 ja kuva 7.4).</p>
+      <div className="uloke-place" style={{ margin: "0 0 12px" }}><Field label={<>Painekerroin c<sub>p</sub></>}><Num label="Painekerroin cp" value={s.cp} onChange={(x) => set({ cp: x })} /></Field></div>
+      {!dirs ? <p className="hint">Korjaa lähtötiedot, niin vyöhykkeet lasketaan.</p> : dirs.map((d) => (
+        <div key={d.key}>
+          <Elevation d={d} i={i} cp={cp} />
+          <Cases active={caseOf(i.h, d.b)} />
+          <p className="hint">{CASE_TEXT[caseOf(i.h, d.b)]}</p>
+          <div className="scroll"><table className="values load-table heights">
+            <thead><tr><th>Vyöhyke<small>m</small></th><th>z<sub>e</sub><small>m</small></th><th>q<sub>p</sub>(z<sub>e</sub>)<small>kN/m²</small></th><th>w = c<sub>p</sub> · q<sub>p</sub><small>kN/m²</small></th></tr></thead>
+            <tbody>{[...d.strips].reverse().map((x) => <tr key={x.z1}><td>{fmt(x.z1, 1)}–{fmt(x.z2, 1)}</td><td>{fmt(x.z2, 1)}</td><td>{fmt(x.qp)}</td><td><strong>{fmt(cp * x.qp)}</strong></td></tr>)}</tbody>
+          </table></div>
+        </div>
+      ))}
+      <p className="hint">Arvolla c<sub>p</sub> = 1 tulos on puuskanopeuspaine. Esimerkiksi tuulenpuoleisella seinällä ulko- ja sisäpuolinen kerroin yhdessä ovat noin 0,8 + 0,3 = 1,1. Suomessa sivuseinille ja suojanpuoleiselle seinälle käytetään samoja vyöhykkeitä.</p>
     </fieldset>
   );
 }
@@ -126,7 +172,7 @@ export default function WindCalculator() {
           {i.roof && N("hp", "Kaiteen korkeus", "m")}
           <p className="hint" style={{ gridColumn: "1 / -1" }}>Kuormitusala on mitoitettavan osan ala, esimerkiksi kiinnikkeelle 1 m² ja rungolle vähintään 10 m². Arvot +0,2 ja −0,3 sopivat, kun julkisivussa ei ole hallitsevaa aukkoa (7.2.9).</p>
         </fieldset>
-        <Heights i={i} />
+        <Heights i={i} dirs={v ? v.dirs : null} />
         <button onClick={() => setI(WIND_DEFAULT)}>Palauta esimerkki</button>
       </section>
       <section className="results" aria-label="Tulokset">

@@ -28,6 +28,13 @@ describe("tuuli", () => {
     expect(strips(8, 10)).toEqual([[0, 8]]); expect(strips(15, 10)).toEqual([[0, 10], [10, 15]]);
     expect(strips(35, 10)).toEqual([[0, 10], [10, 17.5], [17.5, 25], [25, 35]]);
   });
+  it("vyöhykejaon rajat h = b ja h = 2b, paine vyöhykkeen yläreunasta", () => {
+    expect(strips(10, 10)).toEqual([[0, 10]]); expect(strips(20, 10)).toEqual([[0, 10], [10, 20]]); expect(strips(21, 10)).toHaveLength(3);
+    const [x, y] = W({ x: 30, y: 10, h: 18 }).dirs, q = (z: number) => gust(z, "II").qp;
+    expect(x.strips.map((s) => s.qp)).toEqual([q(18)]); expect(y.strips.map((s) => s.qp)).toEqual([q(10), q(18)]);
+    // Sivu- ja suojanpuoleisilla seinillä samat vyöhykkeet (FI)
+    for (const id of ["A", "D", "E"]) expect(y.rows.filter((r) => r.id === id).map((r) => r.ze)).toEqual([10, 18]);
+  });
   it("vyöhykkeiden leveydet: 20 × 12 × 8 m", () => {
     const [x, y] = W({}).dirs, w = (d: typeof x) => Object.fromEntries(d.zones.map((z) => [z.id, z.width]));
     expect(x.e).toBe(16); expect(w(x).A).toBeCloseTo(3.2); expect(w(x).B).toBeCloseTo(8.8); expect(w(x).C).toBeUndefined();

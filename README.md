@@ -129,6 +129,7 @@ Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus,
 |---|---|
 | Puuskanopeuspaine | EN 1991-1-4 4.3–4.5; vb,0 = 21 m/s, ρ = 1,25 kg/m³, maastoluokassa 0 kr = 0,18 (FI) |
 | Seinien paineet | 7.2.2, taulukko 7.1, vyöhykkeet A–E kuvasta 7.5, cpe alan mukaan kuvasta 7.2; h/d > 5 kuten 5 ja ze kaikilla seinillä kuten tuulen puolella (FI) |
+| Korkeusvyöhykkeet | 7.2.2(1), kuva 7.4: jako leveyden b mukaan, paine vyöhykkeen yläreunasta; välivyöhykkeiden korkeus enintään b |
 | Sisäpuolinen paine | 7.2.9, oletus +0,2 ja −0,3, paine korkeudella h |
 | Tasakatto | 7.2.3, taulukko 7.2, terävä räystäs tai kaide |
 | Kokonaisvoima | 5.3(3) seinien D ja E paineista, korrelaatiokerroin 7.2.2(3) |
