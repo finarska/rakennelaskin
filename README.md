@@ -11,6 +11,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskin/palkki`)
 - `/rakennelaskin/teraspalkki` teräspalkki (`lib/teraspalkki`, `app/rakennelaskin/teraspalkki`; yhteiset osat `lib/teras`)
 - `/rakennelaskin/teraspilari` teräspilari (`lib/teraspilari` ja yhteiset teräsosat `lib/teras`, `app/rakennelaskin/teraspilari`)
+- `/rakennelaskin/putkiuloke` teräsputkiuloke (`lib/putkiuloke`, `app/rakennelaskin/putkiuloke`; teräksen yhteiset osat `lib/teras`)
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -103,3 +104,25 @@ Rajaus: yksi jänneväli tai uloke ja vakioprofiili. Ei käsittele luokkaa 4, no
 | Palo | EN 1993-1-2 4.2.3.2 ja 4.2.3.5: kriittinen lämpötila; suojaamattoman teräksen lämpeneminen 4.2.5.1; luokka 4 enintään 450 °C (FI) |
 
 Rajaus: vakiopoikkileikkaus, molemmista päistä tuettu tai mastopilari. Ei tarkista liitoksia, pohjalevyä, pultteja, vääntöä, reikiä, palosuojauksen paksuutta eikä luokan 4 taivutusta tai luokan 4 pyöreää putkea. Osavälille tuetulla pilarilla (Lcr/l < 1) momenttikuvion kertoimet ovat varovaisia.
+
+## Teräsputkiulokkeen laskentaperusteet
+
+| Asia | Kohta |
+|---|---|
+| Kuormitusyhdistelmät | SFS-EN 1990, 6.10a ja 6.10b (FI), taipuma ominaisyhdistelmällä |
+| Putki | EN 1993-1-1, 6.2.5, 6.2.6, 6.2.8, 6.2.9; puristava vaakavoima 6.3.1, Lcr = 2·L |
+| Hitsit | EN 1993-1-8, 4.5.3.3 (yksinkertaistettu menetelmä) |
+| Ruuvit | EN 1993-1-8, taulukko 3.4 |
+| Päätylevy | T-osa, EN 1993-1-8, 6.2.4 ja taulukko 6.6 |
+| Jäykistelevy putken pinnassa | EN 1993-1-8, taulukko 7.13, pitkittäinen levy |
+| Ankkurivoimat | EN 1992-4, 6.2.1, jäykkä levy, betoni kimmoinen ja vain puristettuna |
+| Ankkurien kestävyys | EN 1992-4, 7.2.1–7.2.3, jälkiasennettu mekaaninen tai kemiallinen |
+
+Omat mallit, joita standardi ei anna suoraan:
+
+- Hyllylevyn kiinnitys lasketaan kahtena rajatapauksena: jäykkä levy (ylärivi vedettynä, varsi päätylevyn alareunaan) ja taipuisa levy (jatkuva kaista alareuna–alarivi–ylärivi). Nostossa alarivin varsi on ruuvin kannan säde + levyn paksuus.
+- Levyn toimiva leveys kannakkeella on päätylevyn leveys + 2 × alaruuvin ja kulman väli (45°). Pistekuorman juurimomentti on 0,51·F (ääretön ulokelaatta).
+- Kannakkeiden välillä levy kantaa avoimen poikkileikkauksen vapaalla väännöllä ja pystyosan taivutuksella.
+- Reunan murtumisessa koko leikkaus annetaan reunaa lähimmälle ankkuririville. ψM,N = 1.
+
+Rajaus: ei tarkista seinän omaa kestävyyttä, seinän suuntaista vaakavoimaa, levyn vapaata päätä tai saumaa, väsymistä, paloa, korroosiota eikä ankkurien siirtymää. Ankkurin tuotearvot annetaan ETA:sta; oletukset ovat esimerkkejä.

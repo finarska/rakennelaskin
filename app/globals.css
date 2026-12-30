@@ -103,3 +103,5 @@ details { margin-top: 8px; font-size: 14px; } summary { cursor: pointer; color: 
   .check, dl div, figure { break-inside: avoid; } figure { max-width: 460px; }
   * { print-color-adjust: exact; }
 }
+.uloke-loads { min-width: 640px; } .beam-loads.uloke-loads td { width: 13%; } .beam-loads.uloke-loads td:nth-child(1) { width: 20%; } .beam-loads.uloke-loads td:nth-child(2) { width: 24%; } .beam-loads.uloke-loads td:last-child { width: 40px; }
+.steel { fill: var(--s1); fill-opacity: .25; stroke: var(--ink); } .plate { fill: var(--s1); } .sheet { fill: none; stroke: var(--s2); } .bolt { stroke: var(--ink); }
