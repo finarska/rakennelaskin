@@ -13,6 +13,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/teraspilari` teräspilari (`lib/teraspilari` ja yhteiset teräsosat `lib/teras`, `app/rakennelaskin/teraspilari`)
 - `/rakennelaskin/putkiuloke` teräsputkiuloke (`lib/putkiuloke`, `app/rakennelaskin/putkiuloke`; teräksen yhteiset osat `lib/teras`)
 - `/kuormalaskin` kuormalaskurien luettelo: `/omapaino`, `/tuuli`, `/lumi` ja `/maanpaine` (`lib/kuormat`, `app/kuormalaskin`); vanha `/rakennelaskin/kuormat` ohjautuu tänne
+- `/u-arvolaskin` U-arvolaskurien luettelo: `/seina`, `/alapohja` ja `/ylapohja` (`lib/uarvo`, `app/u-arvolaskin`); valmiit rakenteet `types.ts`, aineet `materials.ts`
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -143,3 +144,18 @@ Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus,
 | Mitoitusarvot | 6.10a ja 6.10b (FI) |
 
 Rajaus: ei kaltevien kattojen tuulta, kitkavoimaa, kaarikattoja, passiivipainetta eikä piste- tai viivakuormia maanpinnalla. sk luetaan kartasta käsin.
+
+## U-arvolaskimen laskentaperusteet
+
+| Asia | Kohta |
+|---|---|
+| Lämmönvastus | EN ISO 6946, ylä- ja alalikiarvon keskiarvo; eri kerrosten puurungot ristikkäin |
+| Pintavastukset | Rsi 0,13 / 0,10 / 0,17 (seinä, yläpohja, alapohja), Rse 0,04; hyvin tuuletetun välin takana Rse = Rsi |
+| Raot eristeessä | ΔU″ 0 / 0,01 / 0,04, lasketaan runkokerroksille tai ilman runkoa kaikille eristeille |
+| Kiinnikkeet ja ansaat | Likikaava α = 0,8; ansas k600 on 5,6 vinotankoa/m² (vrt. VTT-R-07901-11) |
+| Maanvarainen laatta | EN ISO 13370, B, dt ja reunaeriste ΔΨ |
+| Ryömintätila | EN ISO 13370, Ug ja Ux, pohja enintään 0,5 m maanpinnan alapuolella |
+| Vertailuarvot | Asetus 1010/2017, 24 §; asetus 868/2026 säilyttää samat arvot (toissijainen lähde rakentaja.fi) |
+| Lämmönjohtavuudet | Rakennusaineet EN ISO 10456, eristeet tyypillisiä tuotearvoja, muokattavissa |
+
+Rajaus: ei liitosten kylmäsiltoja, kosteusteknistä tarkastelua, metallirunkoja, käännettyjä kattoja, maanpaineseiniä eikä pohjaveden vaikutusta.

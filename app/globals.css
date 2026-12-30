@@ -119,3 +119,9 @@ table.heights { min-width: 380px; }
 .own-list { max-height: 560px; overflow-y: auto; } .own-list thead th { position: sticky; top: 0; padding-top: 4px; background: var(--surface); } table.own-result { min-width: 420px; }
 @media print { .own-table { display: none; } }
 @media (max-width: 560px) { .own-bar { display: none; } table.own-result { min-width: 0; } }
+.u-type { grid-template-columns: minmax(0, 1fr); } .u-type .ctl { width: min(330px, 62%); }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--s2); }
+.u-layers td:nth-child(n) { width: 15%; } .u-layers td:nth-child(1) { width: 34px; } .u-layers td:nth-child(2) { width: 38%; } .u-layers td:nth-child(n+6) { width: 40px; }
+.u-layers td > input:nth-of-type(1):not(:only-child) { margin-top: 4px; }
+.u-frames { margin-top: 14px; } .u-frames td:nth-child(n) { width: 17%; } .u-frames td:nth-child(1) { width: 32%; }
+.u-wide { grid-column: 1 / -1; }
