@@ -9,6 +9,11 @@ export default function Home() {
         <strong>Rakennelaskuri</strong>
         <span>Teräsbetoniseinän, -pilarin ja -palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
       </Link>
+      {/* Oma projektinsa, ohjaus tiedostossa next.config.ts. Siksi <a> eikä <Link>. */}
+      <a className="tile" href="/latauslaskin">
+        <strong>Latauslaskin</strong>
+        <span>Sähköauton halvimmat lataustunnit pörssisähköllä ja vuosikulujen vertailu polttomoottoriautoon.</span>
+      </a>
     </main>
   );
 }

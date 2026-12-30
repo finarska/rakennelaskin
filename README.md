@@ -9,6 +9,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskuri/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/rakennelaskuri/seina` käyttöliittymä)
 - `/rakennelaskuri/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/rakennelaskuri/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/rakennelaskuri/seina`)
 - `/rakennelaskuri/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskuri/palkki`)
+- `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
 npm install
