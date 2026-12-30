@@ -12,6 +12,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/teraspalkki` teräspalkki (`lib/teraspalkki`, `app/rakennelaskin/teraspalkki`; yhteiset osat `lib/teras`)
 - `/rakennelaskin/teraspilari` teräspilari (`lib/teraspilari` ja yhteiset teräsosat `lib/teras`, `app/rakennelaskin/teraspilari`)
 - `/rakennelaskin/putkiuloke` teräsputkiuloke (`lib/putkiuloke`, `app/rakennelaskin/putkiuloke`; teräksen yhteiset osat `lib/teras`)
+- `/rakennelaskin/kuormat` kuormalaskin: tuuli, lumi ja maanpaine (`lib/kuormat`, `app/rakennelaskin/kuormat`); osiot `#tuuli`, `#lumi`, `#maanpaine`
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -119,3 +120,23 @@ Betoniseinään ankkuroitu putki, jonka päässä on pysty- ja vaakakuorma, esim
 | Ankkurien kestävyys | EN 1992-4, 7.2.1–7.2.3, jälkiasennettu mekaaninen tai kemiallinen; reunan murtumisessa koko leikkaus reunaa lähimmälle riville, ψM,N = 1 |
 
 Rajaus: ei käsittele vääntöä eikä seinän suuntaista vaakavoimaa. Ei tarkista kuormaa tuovaa rakennetta, seinän omaa kestävyyttä, väsymistä, paloa, korroosiota eikä ankkurien siirtymää. Ankkurin tuotearvot annetaan ETA:sta; oletukset ovat esimerkkejä.
+
+## Kuormalaskimen laskentaperusteet
+
+Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus, Kuormat (12.12.2019), jossa ovat asetukset 6/16 (lumi) ja 7/16 (tuuli).
+
+| Asia | Kohta |
+|---|---|
+| Puuskanopeuspaine | EN 1991-1-4 4.3–4.5; vb,0 = 21 m/s, ρ = 1,25 kg/m³, maastoluokassa 0 kr = 0,18 (FI) |
+| Seinien paineet | 7.2.2, taulukko 7.1, vyöhykkeet A–E kuvasta 7.5, cpe alan mukaan kuvasta 7.2; h/d > 5 kuten 5 ja ze kaikilla seinillä kuten tuulen puolella (FI) |
+| Sisäpuolinen paine | 7.2.9, oletus +0,2 ja −0,3, paine korkeudella h |
+| Tasakatto | 7.2.3, taulukko 7.2, terävä räystäs tai kaide |
+| Kokonaisvoima | 5.3(3) seinien D ja E paineista, korrelaatiokerroin 7.2.2(3) |
+| Lumi katolla | EN 1991-1-3 5.2 ja 5.3, Ce 0,8 / 1,0 / 1,2 ja yli 50 m leveän katon korotus (FI) |
+| Korkeampi rakennus vieressä | 5.3.6, μ2 = μs + μw, γ = 2 kN/m³; ls 2–6 m ja μw:n yläraja 0,8–2,5 alemman katon alasta (FI) |
+| Kaide ja muu este | 6.2, μ2 = γh/sk rajoilla 0,8–2,0; ls 2–6 m (FI) |
+| Lepopaine | EN 1997-1 9.5.2, K0 = (1 − sinφ′)(1 + sinβ) |
+| Aktiivipaine | Coulombin kerroin pystysuoralle seinälle, vaakakomponentti; koheesio −2c′√K |
+| Mitoitusarvot | 6.10a ja 6.10b (FI) |
+
+Rajaus: ei kaltevien kattojen tuulta, kitkavoimaa, kaarikattoja, passiivipainetta eikä piste- tai viivakuormia maanpinnalla. sk luetaan kartasta käsin.

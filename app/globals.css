@@ -107,3 +107,7 @@ details { margin-top: 8px; font-size: 14px; } summary { cursor: pointer; color: 
 .uloke-place { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 28px; margin-top: 12px; }
 .steel { fill: var(--s1); fill-opacity: .25; stroke: var(--ink); } .plate { fill: var(--s1); } .bolt { stroke: var(--ink); }
 .load { fill: none; stroke: var(--s2); } .load-head { fill: var(--s2); } svg .load-text { fill: var(--ink); font-weight: 600; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; } .tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+table.load-table { min-width: 520px; } .load-table td, .load-table td:nth-child(n) { width: auto; } .k-box { width: 12px; height: 12px; border-radius: 3px; }
+.values.load-table td { border-top: 1px solid var(--line); }
+@media print { .tabs, .inputs > button { display: none; } table.load-table { min-width: 0; } }
