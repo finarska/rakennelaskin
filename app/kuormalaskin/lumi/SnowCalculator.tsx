@@ -1,8 +1,8 @@
 "use client";
 import { useMemo } from "react";
 import { SHAPES, SNOW_DEFAULT, snow, validateSnow, type Exposure, type RoofShape, type SnowCase, type SnowInput } from "@/lib/kuormat/snow";
-import { Field, Select } from "../seina/fields";
-import { Problems, Rows, Warnings, fmt, numField, useStored } from "./shared";
+import { Field, Select } from "@/app/rakennelaskin/seina/fields";
+import { Calc, Problems, Rows, Warnings, fmt, numField, useStored } from "../shared";
 
 const MAP = "https://ym.fi/documents/1410903/38439968/Kuormat_lisays_2019-5070311E_F267_47BC_A593_AEAA20EA31FE-153592.pdf";
 const slopes = (s: RoofShape) => s === "pulpetti" || s === "harja" || s === "saha";
@@ -45,13 +45,13 @@ function Diagram({ c, i, max }: { c: SnowCase; i: SnowInput; max: number }) {
   );
 }
 
-export default function SnowPanel() {
+export default function SnowCalculator() {
   const [i, setI] = useStored<SnowInput>("rakennelaskin.kuormat.lumi.v1", SNOW_DEFAULT, (v) => v.shape in SHAPES && ["tuulinen", "normaali", "suojainen"].includes(v.exposure) && !validateSnow(v).length);
   const r = useMemo(() => snow(i), [i]), N = numField(i, setI), v = r.values;
   const yes = (k: "guard" | "guardUp", label: string) => <Field label={label}><Select label={label} value={i[k] ? "k" : "e"} onChange={(x) => setI((p) => ({ ...p, [k]: x === "k" }))} options={[["e", "Ei"], ["k", "Kyllä"]]} /></Field>;
   const s = i.shape;
   return (
-    <div className="cols">
+    <Calc title="Lumikuorma" code="SFS-EN 1991-1-3">
       <section className="inputs" aria-label="Lähtötiedot">
         <fieldset>
           <legend>Lumi ja maasto</legend>
@@ -92,6 +92,6 @@ export default function SnowPanel() {
         <h2>Rajaukset</h2>
         <p className="hint">Tarkista rakenne jokaisella kuormitustapauksella, sillä suurin kuorma ei aina ole määräävä. Laskuri ei käsittele kaarikattoja, usean kinostuman yhteisvaikutusta samassa kohdassa, lumiesteen kuormaa eikä jäätä. Kuvat eivät ole mittakaavassa. Rakennesuunnittelija vastaa tulosten tarkistamisesta.</p>
       </section>
-    </div>
+    </Calc>
   );
 }

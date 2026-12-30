@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Field, Num } from "../seina/fields";
+import { Field, Num } from "@/app/rakennelaskin/seina/fields";
 
 export const fmt = (x: number, n = 2) => (Math.abs(x) < 0.5 * 10 ** -n ? 0 : x).toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 export const sgn = (x: number, n = 2) => (x > 0.5 * 10 ** -n ? "+" : "") + fmt(x, n);
@@ -23,6 +23,18 @@ export function useStored<T extends object>(key: string, initial: T, valid: (v: 
     try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* tallennus ei käytössä */ }
   }, [key, v, loaded]);
   return [v, setV] as const;
+}
+
+export function Calc({ title, code, children }: { title: string; code: string; children: ReactNode }) {
+  return (
+    <main className="calc">
+      <div className="head">
+        <h1>{title} <span>{code} + Suomen kansallinen liite</span></h1>
+        <div className="actions"><button onClick={() => window.print()}>Tulosta laskelma</button></div>
+      </div>
+      <div className="cols">{children}</div>
+    </main>
+  );
 }
 
 type NumKey<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];

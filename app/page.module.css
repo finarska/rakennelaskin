@@ -1,6 +1,6 @@
-.sivu { max-width: 1120px; margin: 0 auto; padding: clamp(32px, 7vw, 88px) clamp(16px, 4vw, 40px) 48px; color: #eef3f4; }
+.sivu { max-width: 1240px; margin: 0 auto; padding: clamp(32px, 7vw, 88px) clamp(16px, 4vw, 40px) 48px; color: #eef3f4; }
 .sivu h1 { font-size: clamp(38px, 6vw, 60px); line-height: 1.05; letter-spacing: -0.02em; }
-.laskurit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: clamp(28px, 4vw, 48px); }
+.laskurit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: clamp(28px, 4vw, 48px); }
 .kortti { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #1d2529; color: inherit; text-decoration: none; transition: background-color 0.2s, transform 0.2s; }
 .kortti svg { display: block; width: 100%; aspect-ratio: 480 / 260; margin-bottom: 22px; }
 .kortti strong { padding: 0 24px; font-size: 24px; line-height: 1.2; }
@@ -8,5 +8,5 @@
 .kortti:hover { background: #28333a; transform: translateY(-3px); }
 .lataus:hover { background: #1f3835; }
 .kortti:focus-visible { outline: 3px solid #eef3f4; outline-offset: 4px; }
-@media (max-width: 640px) { .laskurit { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .laskurit { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .kortti { transition: none; } .kortti:hover { transform: none; } }

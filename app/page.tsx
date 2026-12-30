@@ -12,6 +12,11 @@ export default function Home() {
           <strong>Rakennelaskin</strong>
           <span>Teräsbetoniseinän, -pilarin ja -palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
         </Link>
+        <Link className={s.kortti} href="/kuormalaskin">
+          <Kuormat />
+          <strong>Kuormalaskin</strong>
+          <span>Tuulikuorma, lumikuorma kinostumineen ja maanpaine eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
+        </Link>
         {/* Oma projektinsa, ohjaus tiedostossa next.config.ts. Siksi <a> eikä <Link>. */}
         <a className={`${s.kortti} ${s.lataus}`} href="/latauslaskin">
           <Tuntihinnat />
@@ -41,6 +46,20 @@ function Palkki() {
       <g fill="#e0793c">
         {[[85, 103], [135, 103], [85, 193], [110, 193], [135, 193]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="7" />)}
       </g>
+    </svg>
+  );
+}
+
+// Kuvituskuva: tuuli, lumikinos korkeamman osan vieressä ja maanpaine kellarin seinää vasten.
+function Kuormat() {
+  return (
+    <svg viewBox="0 0 480 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="480" height="260" fill="#2b3550" />
+      <path d="M0 176H480V260H0Z" fill="#5a4a3c" />
+      <path d="M150 50H270V232H150Z" fill="#a9b5b9" /><path d="M270 122H390V232H270Z" fill="#6f7f86" />
+      <path d="M150 50V38H270V50Z" fill="#eef3f4" /><path d="M270 122V76Q300 106 350 110H390V122Z" fill="#eef3f4" />
+      <g stroke="#e0793c" strokeWidth="5" fill="none"><path d="M46 70H122M46 104H122M46 138H122" /><path d="M118 196H138M94 218H138" /></g>
+      <path d="M138 70 120 60V80ZM138 104 120 94V114ZM138 138 120 128V148ZM148 196 134 188V204ZM148 218 134 210V226Z" fill="#e0793c" />
     </svg>
   );
 }

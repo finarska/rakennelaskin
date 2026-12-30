@@ -120,6 +120,29 @@ describe("maanpaine", () => {
     const v = E({ q: 0, comp: 10 }), K = K0(36), z = 10 / (K * 19);
     expect(v.soil.E).toBeCloseTo((K * 19 * 9) / 2 + (10 * z) / 2); expect(v.levels[0].e).toBe(10);
   });
+  it("tiivistyspaineen taite näkyy painekuviossa", () => {
+    expect(E({ q: 0, comp: 10 }).levels.map((l) => l.z)).toEqual([0, 10 / (K0(36) * 19), 3].map((x) => expect.closeTo(x)));
+  });
+  it("tasaava paine 1 m korkeudelta", () => {
+    const v = E({ q: 0, bal: true }), K = K0(36), one = K * 9.5; // K·19·1²/2, momenttivarsi 1/3 m
+    expect(v.bal!.off.E).toBeCloseTo(one); expect(v.bal!.off.M).toBeCloseTo(one / 3);
+    expect(v.total.E).toBeCloseTo(K * 9.5 * 9 - one); expect(v.design[0].E).toBeCloseTo(1.35 * K * 85.5 - 0.9 * one); expect(v.alone[0].E).toBeCloseTo(1.35 * K * 85.5);
+    expect(v.net.map((n) => [n.z, n.main - n.bal])).toEqual([[0, 0], [2, K * 38], [3, K * 38]].map(([a, b]) => [a, expect.closeTo(b)]));
+  });
+  it("sama maa ja vesi molemmin puolin kumoavat toisensa", () => {
+    const v = E({ q: 0, water: true, zw: 1, bal: true, H2: 3, hw2: 2 });
+    expect(v.total.E).toBeCloseTo(0); expect(v.total.M).toBeCloseTo(0); v.net.forEach((n) => expect(n.main).toBeCloseTo(n.bal));
+  });
+  it("toisella puolella vesi maanpinnan yläpuolella", () => {
+    const v = E({ bal: true, H2: 1, hw2: 2 }), b = v.bal!; // vesi 10·2²/2, maa K·11·1²/2
+    expect(b.water.E).toBeCloseTo(20); expect(b.soil.E).toBeCloseTo((K0(36) * 11) / 2);
+    expect(earth({ ...EARTH_DEFAULT, bal: true, H2: 4 }).values).toBeNull();
+  });
+  it("nettopaineen pinta-ala vastaa nettoresultanttia, kerrokset ja vesi mukana", () => {
+    const v = E({ soils: [{ ...soil, t: 1.2, phi: 30 }, soil], water: true, zw: 2, comp: 6, bal: true, H2: 1.4, hw2: 0.5, state2: "aktiivi" });
+    const A = v.net.slice(1).reduce((s, n, k) => s + ((n.main - n.bal + v.net[k].main - v.net[k].bal) / 2) * (n.z - v.net[k].z), 0);
+    expect(A).toBeCloseTo(v.total.E, 3);
+  });
   it("virheelliset syötteet", () => {
     expect(earth({ ...EARTH_DEFAULT, beta: 40 }).errors.length).toBe(1); expect(earth({ ...EARTH_DEFAULT, H: NaN }).values).toBeNull();
     expect(wind({ ...WIND_DEFAULT, h: NaN }).values).toBeNull(); expect(snow({ ...SNOW_DEFAULT, sk: 0 }).values).toBeNull();

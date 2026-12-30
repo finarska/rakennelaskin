@@ -4,12 +4,6 @@ export default function Page() {
   return (
     <main className="home">
       <h1>Mitoituslaskurit</h1>
-      <h2>Kuormat</h2>
-      <Link className="tile" href="/rakennelaskin/kuormat">
-        <strong>Kuormalaskin</strong>
-        <span>Tuulikuorma ja julkisivun paineet, lumikuorma ja kinostumat sekä maanpaine. SFS-EN 1991-1-3, 1991-1-4, 1997-1 ja Suomen kansalliset liitteet.</span>
-      </Link>
-      <h2>Rakenteet</h2>
       <Link className="tile" href="/rakennelaskin/seina">
         <strong>Teräsbetoniseinä</strong>
         <span>Kantavan seinän puristus, taivutus, hoikkuus, leikkaus, raudoitus, betonipeite ja palonkesto. SFS-EN 1992-1-1 ja Suomen kansallinen liite.</span>

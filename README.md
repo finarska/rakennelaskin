@@ -12,7 +12,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/teraspalkki` teräspalkki (`lib/teraspalkki`, `app/rakennelaskin/teraspalkki`; yhteiset osat `lib/teras`)
 - `/rakennelaskin/teraspilari` teräspilari (`lib/teraspilari` ja yhteiset teräsosat `lib/teras`, `app/rakennelaskin/teraspilari`)
 - `/rakennelaskin/putkiuloke` teräsputkiuloke (`lib/putkiuloke`, `app/rakennelaskin/putkiuloke`; teräksen yhteiset osat `lib/teras`)
-- `/rakennelaskin/kuormat` kuormalaskin: tuuli, lumi ja maanpaine (`lib/kuormat`, `app/rakennelaskin/kuormat`); osiot `#tuuli`, `#lumi`, `#maanpaine`
+- `/kuormalaskin` kuormalaskurien luettelo: `/tuuli`, `/lumi` ja `/maanpaine` (`lib/kuormat`, `app/kuormalaskin`); vanha `/rakennelaskin/kuormat` ohjautuu tänne
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
@@ -137,6 +137,7 @@ Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus,
 | Kaide ja muu este | 6.2, μ2 = γh/sk rajoilla 0,8–2,0; ls 2–6 m (FI) |
 | Lepopaine | EN 1997-1 9.5.2, K0 = (1 − sinφ′)(1 + sinβ) |
 | Aktiivipaine | Coulombin kerroin pystysuoralle seinälle, vaakakomponentti; koheesio −2c′√K |
+| Toisen puolen tasaava paine | lepo- tai aktiivipaine, vaakasuora maanpinta; vähennetään, mitoitusarvoissa edullisena kertoimella 0,9 |
 | Mitoitusarvot | 6.10a ja 6.10b (FI) |
 
 Rajaus: ei kaltevien kattojen tuulta, kitkavoimaa, kaarikattoja, passiivipainetta eikä piste- tai viivakuormia maanpinnalla. sk luetaan kartasta käsin.
