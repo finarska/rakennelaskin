@@ -36,7 +36,7 @@ export function Select<T extends string>({ value, onChange, options, label }: {
 }
 
 /** Muotoilee suureiden alaindeksit, esim. "MEd" → M ja alaindeksi Ed. */
-const SYMBOL = /(φ)(\(∞,t0\)|ef)|(As),([vh])|(VRd|cmin),(c|dur|s)|(scl),tmax|(l0),fi|(MEdh|MEdb|MEd|MRd|NEd|NRd|VEd|M0Ed|cnom|Δcdev|μfi|λlim|fcd|fyd|fck|γC|bw|emax|Kr|Kφ|Ac|dg|lw|l0|ei|e0|e2)(?![\wåäö])/g;
+const SYMBOL = /(φ)(\(∞,t0\)|ef)|(As),([vh]|min)|(VRd|cmin),(c|dur|s|max)|(scl),tmax|(l0),fi|(MEdh|MEdb|MEd|MRd|NEd|NRd|VEd|M0Ed|cnom|Δcdev|μfi|λlim|fcd|fyd|fck|γC|bw|emax|Kr|Kφ|Ac|dg|lw|l0|ei|e0|e2|wk|wmax|FE|σs|σc|ρw|fctm|lbd|kt|k2|k3|Ecm|Mcr|εcs|Asw|As)(?![\wåäö])/g;
 export function Sym({ children }: { children: string }) {
   const out: ReactNode[] = [];
   let last = 0;

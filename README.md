@@ -5,6 +5,7 @@ Rakenteiden mitoituslaskurit eurokoodien ja Suomen kansallisten liitteiden mukaa
 - `/` laskurien luettelo
 - `/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/seina` käyttöliittymä)
 - `/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/seina`)
+- `/palkki` teräsbetonipalkki (`lib/palkki`, `app/palkki`)
 
 ```
 npm install
@@ -43,3 +44,19 @@ Kuormitusyhdistelmät, materiaalit, epätarkkuudet, N–M-kestävyys ja betonipe
 | Palo | EN 1992-1-2 menetelmä A, yhtälö (5.7), emax = 0,4h (FI), kuormat ψ1 (lumi, tuuli) ja ψ2 |
 
 Rajaus: jäykistetty pilari, jonka päät on tuettu, tai mastopilari. Kahta kohtisuoraa tuulta ei yhdistetä. Ei tarkista vinoa leikkausta, halkeamaleveyttä, ankkurointia, jatkoksia, konsoleita eikä perustusliitosta. Mastopilarin palonkestoa ei voi arvioida menetelmällä A.
+
+## Teräsbetonipalkin laskentaperusteet
+
+| Asia | Kohta |
+|---|---|
+| Kuormitusyhdistelmät | SFS-EN 1990, 6.10a ja 6.10b (FI), käyttörajatilassa pitkäaikainen ja ominaisyhdistelmä |
+| Taivutus | 6.1, suorakaiteen muotoinen jännitysjakauma, suorakaide- ja T-poikkileikkaus |
+| Leikkaus | 6.2.2 ja 6.2.3, cot θ = 1–2,5 |
+| Halkeamaleveys | 7.3.4, wmax Suomen taulukosta 3 |
+| Teräsjännitys | 7.2(5), k3 = 0,6 (FI) |
+| Taipuma | 7.4.3, viruma, halkeilu (β = 0,5) ja kutistuma mukana |
+| Ankkurointi vapaalla tuella | 9.2.1.4 ja 8.4 |
+| Raudoitus | 9.2.1.1, 9.2.2 ja 8.2 (FI: k2 = 3 mm), As,max ei rajoitettu (FI) |
+| Palo | EN 1992-1-2 taulukko 5.5; terästen jännitys palotilanteen kuormilla, ψ1 (lumi, tuuli) ja ψ2 |
+
+Rajaus: yksi jänneväli tai uloke, vakiopoikkileikkaus ja sama raudoitus koko matkalla. Ei tarkista jatkuvan palkin kuormitustapauksia, vääntöä, tukipainetta, laatan ja uuman välistä leikkausta (6.2.4), kiepahdusta, reikiä eikä jatkoksia.
