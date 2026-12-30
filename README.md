@@ -1,11 +1,14 @@
 # Rakennelaskuri
 
-Rakenteiden mitoituslaskurit eurokoodien ja Suomen kansallisten liitteiden mukaan. Next.js-sovellus, julkaisu Vercelissä ilman erillisiä asetuksia.
+Rakenteiden mitoituslaskurit eurokoodien ja Suomen kansallisten liitteiden mukaan. Next.js-sovellus, julkaisu Vercelissä ilman erillisiä asetuksia. Vanhat osoitteet `/seina`, `/pilari` ja `/palkki` ohjautuvat uusiin (`next.config.ts`).
 
-- `/` laskurien luettelo
-- `/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/seina` käyttöliittymä)
-- `/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/seina`)
-- `/palkki` teräsbetonipalkki (`lib/palkki`, `app/palkki`)
+Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja sille linkki tiedostoon `app/page.tsx`.
+
+- `/` etusivu
+- `/rakennelaskuri` laskurien luettelo
+- `/rakennelaskuri/seina` teräsbetoniseinä (`lib/seina` laskenta, `app/rakennelaskuri/seina` käyttöliittymä)
+- `/rakennelaskuri/pilari` teräsbetonipilari (`lib/pilari` laskenta, `app/rakennelaskuri/pilari` käyttöliittymä; yhteiset osat `lib/seina` ja `app/rakennelaskuri/seina`)
+- `/rakennelaskuri/palkki` teräsbetonipalkki (`lib/palkki`, `app/rakennelaskuri/palkki`)
 
 ```
 npm install
