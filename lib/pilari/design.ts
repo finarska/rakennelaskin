@@ -263,8 +263,12 @@ export function designColumn(i: ColumnInput): ColumnResult {
     return { u, biax, util: Math.max(...u.map((x) => x.util), biax?.util ?? 0) };
   };
 
-  /** Mittaepätarkkuus vaikuttaa vuorollaan kummassakin suunnassa (5.8.9(2)). */
-  const analyse = (c: Combo, dir: number): ColumnPoint[] => {
+  /**
+   * Palotilanteessa (fire) hoikkuus arvioidaan kestävyyden NRd tasolla (n ≤ 1 + ω) eikä pienellä palokuormalla,
+   * jotta μfi = NEd,fi/NRd sisältää 2. kertaluvun vaikutukset (EN 1992-1-2 5.3.2(3)).
+   * Mittaepätarkkuus vaikuttaa vuorollaan kummassakin suunnassa (5.8.9(2)).
+   */
+  const analyse = (c: Combo, dir: number, fire = false): ColumnPoint[] => {
     const out: ColumnPoint[] = [];
     const point = (where: string, N: number, m0: (ax: Axis) => number, second: boolean) => {
       const Np = Math.max(N, 0);
@@ -281,7 +285,7 @@ export function designColumn(i: ColumnInput): ColumnResult {
             const Mt = ax.M(c.f, 0, dir), Mb = ax.M(c.f, 1, dir);
             const [M01, M02] = Math.abs(Mt) < Math.abs(Mb) ? [Mt, Mb] : [Mb, Mt];
             const rm = i.cantilever || ax.lateral || Math.abs(M02) <= (Np * ax.ei) / 1000 ? 1 : M01 / M02;
-            lambdaLim = (20 * (1 / (1 + 0.2 * phiEf)) * Math.sqrt(1 + 2 * omega) * (1.7 - rm)) / Math.sqrt(nn); // (5.13N)
+            lambdaLim = (20 * (1 / (1 + 0.2 * phiEf)) * Math.sqrt(1 + 2 * omega) * (1.7 - rm)) / Math.sqrt(fire ? 1 + omega : nn); // (5.13N)
             slender = ax.lambda > lambdaLim;
             if (slender) {
               const nu = 1 + omega;
@@ -388,7 +392,7 @@ export function designColumn(i: ColumnInput): ColumnResult {
     const clause = "EN 1992-1-2 5.3.2, yhtälö (5.7)", title = `Palonkesto ${i.fire}, palo useammalta kuin yhdeltä sivulta`;
     const l0fi = Math.max(...axes.map((a) => a.l0)) / 1000;
     const bP = i.round ? i.h : Math.min((2 * Ac) / (i.b + i.h), 1.2 * minDim);
-    const fp = dedupe(fireCombos(i.loads).filter((c) => !crossWind(i, c.f)).flatMap((c) => dirs.flatMap((d) => analyse(c, d))));
+    const fp = dedupe(fireCombos(i.loads).filter((c) => !crossWind(i, c.f)).flatMap((c) => dirs.flatMap((d) => analyse(c, d, true))));
     const eRel = Math.max(...fp.flatMap((p) => axes.map((ax) => (p.N > 0 ? (p.axes[ax.key]!.M0 * 1000) / p.N / ax.depth : Infinity))));
     const why = [
       i.cantilever && "pilari ei ole jäykistetyssä rakenteessa",

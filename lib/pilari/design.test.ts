@@ -155,6 +155,11 @@ describe("palonkesto", () => {
     expect(mRd(s, NRd * 1e3)! / 1e6 / (NRd * 0.02)).toBeGreaterThan(0.85);
     expect(mRd(s, NRd * 1e3)! / 1e6 / (NRd * 0.02)).toBeLessThan(1.15);
   });
+  it("μfi sisältää 2. kertaluvun vaikutukset, vaikka palokuorma olisi pieni", () => {
+    const mu = (N: number) => Number(check(col({ h: 300, b: 300, l: 5000, fire: "R 60", loads: [emptyLoad({ N })] }), "fire").value.match(/μfi = (\d,\d+)/)![1].replace(",", "."));
+    // Ilman hoikkuuden arviointia NRd:n tasolla pienen kuorman μfi putoaisi alle suhteellisen osuutensa
+    expect(mu(100) / mu(600)).toBeGreaterThan(0.15);
+  });
   it("mastopilarille menetelmä A ei sovellu", () => {
     const c = check(col({ cantilever: true, betaH: 2.2, betaB: 2.2, fire: "R 60" }), "fire");
     expect(c.na).toBe(true);
