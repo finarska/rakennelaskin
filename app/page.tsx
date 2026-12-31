@@ -1,4 +1,5 @@
 import Link from "next/link";
+import logo from "./logo.webp";
 import s from "./page.module.css";
 
 // Uusi alisivu: lisää kansio app/<nimi>/ ja sille linkki tähän.
@@ -6,15 +7,12 @@ export default function Home() {
   return (
     <div className={s.runko}>
       <main className={s.sivu}>
-        <h1>
-          <span className="sr">Eraste</span>
-          <span aria-hidden="true"><Elogo />raste</span>
-        </h1>
+        <h1><img src={logo.src} width={logo.width} height={logo.height} alt="Eraste" /></h1>
         <nav className={s.laskurit} aria-label="Laskurit">
           <Link className={s.kortti} href="/rakennelaskin">
             <Palkki />
             <strong>Rakennelaskin</strong>
-            <span>Teräsbetoniseinän, -pilarin ja -palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
+            <span>Teräsbetoniseinän, ‑pilarin ja ‑palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
           </Link>
           <Link className={s.kortti} href="/kuormalaskin">
             <Kuormat />
@@ -44,21 +42,11 @@ export default function Home() {
   );
 }
 
-// Sama E kuin kuvakkeessa app/icon.svg, ilman taustaa: otsikon ensimmäinen kirjain.
-function Elogo() {
-  return (
-    <svg viewBox="256 230 512 564">
-      <path d="M281 230H743a25 25 0 0 1 25 25V307a25 25 0 0 1-25 25H358V691H743a25 25 0 0 1 25 25V768a25 25 0 0 1-25 25H281a25 25 0 0 1-25-25V255a25 25 0 0 1 25-25Z" fill="#fff" />
-      <rect x="410" y="461" width="307" height="102" rx="25" fill="#00ecfd" />
-    </svg>
-  );
-}
-
 // Kuvituskuva: raudoitettu palkki, pääty poikkileikkauksena.
 function Palkki() {
   const haat = Array.from({ length: 9 }, (_, i) => 196 + i * 40);
   return (
-    <svg viewBox="0 0 480 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg viewBox="0 0 480 260" preserveAspectRatio="xMinYMid slice" aria-hidden="true">
       <rect width="480" height="260" fill="#27343b" />
       <path d="M60 78 110 44H480V78Z" fill="#a9b5b9" />
       <path d="M160 78H480V218H160Z" fill="#6f7f86" />
@@ -122,7 +110,7 @@ function Runko() {
 function Tuntihinnat() {
   const h = [92, 70, 48, 40, 36, 42, 58, 96, 128, 142, 136, 124, 118, 112, 120, 138, 160, 184, 192, 176, 150, 126, 104, 84];
   return (
-    <svg viewBox="0 0 480 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg viewBox="0 0 480 260" preserveAspectRatio="xMinYMid slice" aria-hidden="true">
       <rect width="480" height="260" fill="#17443f" />
       {h.map((k, i) => (
         <rect key={i} x={12 + i * 19} y={260 - k} width="14" height={k + 4} rx="3" fill={k <= 60 ? "#f3d36b" : "#3b7a71"} />
