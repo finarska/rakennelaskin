@@ -13,7 +13,7 @@ a { color: var(--accent); }
 .copyright { padding: 16px 16px 24px; text-align: center; font-size: 14px; color: var(--muted); }
 .top { display: flex; align-items: center; gap: 10px; padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .top a { color: var(--ink); font-weight: 600; text-decoration: none; }
-.top .logo { padding: 4px 0; } .top .logo img { display: block; width: 136px; height: auto; }
+.top .logo { padding: 4px 0; } .top .logo img { display: block; width: 108px; height: auto; }
 h1 { font-size: 26px; line-height: 1.2; margin: 0; }
 h1 span { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 4px; }
 h2 { font-size: 17px; margin: 28px 0 8px; }
