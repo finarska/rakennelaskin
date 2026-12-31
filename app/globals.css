@@ -17,11 +17,11 @@ a { color: var(--accent); }
 h1 { font-size: 26px; line-height: 1.2; margin: 0; }
 h1 span { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 4px; }
 h2 { font-size: 17px; margin: 28px 0 8px; }
-.home { max-width: 720px; margin: 0 auto; padding: 48px 24px; }
-.tile { display: grid; gap: 4px; margin-top: 20px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; }
-.tile strong { font-size: 18px; color: var(--accent); }
-.tile:hover { border-color: var(--accent); }
-.calc { max-width: 1440px; margin: 0 auto; padding: 24px; }
+.calc { position: relative; isolation: isolate; max-width: 1440px; margin: 0 auto; padding: 24px; }
+/* Sama ruudukko kuin aloitussivulla (page.module.css), otsikon takana. */
+.calc::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 190px; --v: #2b3a43;
+  background: radial-gradient(circle at 0.5px 0.5px, #33444e 1.2px, transparent 1.7px), linear-gradient(90deg, var(--v) 1px, transparent 1px), linear-gradient(var(--v) 1px, transparent 1px);
+  background-size: 13px 14px; mask: linear-gradient(90deg, transparent, #000 90px calc(100% - 90px), transparent), linear-gradient(transparent, #000 24px 80px, transparent); mask-composite: intersect; }
 .head { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: end; margin-bottom: 20px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -99,7 +99,7 @@ details { margin-top: 8px; font-size: 14px; } summary { cursor: pointer; color: 
 }
 @media print {
   :root { color-scheme: light; --bg: #fff; --surface: #fff; --ink: #000; --muted: #444; --accent: #000; --s1: #1b64be; --s2: #d2551a; --line: #bbb; --concrete: #ddd; --good: #0b6b2b; --bad: #ab1f22; --good-bg: #fff; --bad-bg: #fff; --warn-bg: #fff; }
-  body { font-size: 11px; } .actions, .suggest, .add, .del, .top, .copyright { display: none; } .kehys { display: block; } .scroll { overflow: visible; } table, .wide table { min-width: 0; }
+  body { font-size: 11px; } .actions, .suggest, .add, .del, .top, .copyright { display: none; } .kehys { display: block; } .calc::before { display: none; } .scroll { overflow: visible; } table, .wide table { min-width: 0; }
   .calc { padding: 0; } .cols { display: block; } fieldset, .results { border: 0; padding: 6px 0; }
   .wall-id { display: block; font-size: 18px; font-weight: 600; margin: 0 0 6px; }
   input, select { border: 0; height: auto; padding: 0; appearance: none; }

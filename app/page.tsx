@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Seinakerrokset } from "./kuvat";
 import logo from "./logo.webp";
 import s from "./page.module.css";
 
@@ -74,18 +75,6 @@ function Kuormat() {
       <path d="M150 50V38H270V50Z" fill="#eef3f4" /><path d="M270 122V76Q300 106 350 110H390V122Z" fill="#eef3f4" />
       <g stroke="#e0793c" strokeWidth="5" fill="none"><path d="M46 70H122M46 104H122M46 138H122" /><path d="M118 196H138M94 218H138" /></g>
       <path d="M138 70 120 60V80ZM138 104 120 94V114ZM138 138 120 128V148ZM148 196 134 188V204ZM148 218 134 210V226Z" fill="#e0793c" />
-    </svg>
-  );
-}
-
-// Kuvituskuva: sandwich-seinän kerrokset ja lämpötilan lasku eristeen läpi.
-function Seinakerrokset() {
-  return (
-    <svg viewBox="0 0 480 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="480" height="260" fill="#3a2f45" />
-      <path d="M110 0H190V260H110Z" fill="#a9b5b9" /><path d="M190 0H320V260H190Z" fill="#e9c46a" /><path d="M320 0H365V260H320Z" fill="#6f7f86" />
-      <path d="M190 40 320 80M190 120 320 80M190 120 320 160M190 200 320 160M190 200 320 240" stroke="#8a6f2c" strokeWidth="3" />
-      <path d="M0 62H96L110 68 190 74 320 204 365 208 379 214H480" fill="none" stroke="#e0793c" strokeWidth="6" strokeLinejoin="round" />
     </svg>
   );
 }
