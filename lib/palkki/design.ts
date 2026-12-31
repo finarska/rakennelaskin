@@ -353,8 +353,8 @@ export function designBeam(i: BeamInput, given?: Effects): BeamResult {
   };
 }
 
-/** Kevein kokeilluista raudoituksista, jolla raudoituksesta riippuvat tarkistukset täyttyvät. */
-export function suggest(i: BeamInput): BeamInput | null {
+/** Kevein kokeilluista raudoituksista, jolla raudoituksesta riippuvat tarkistukset täyttyvät; strict vaatii myös peitteen, palon ja ankkuroinnin. */
+export function suggest(i: BeamInput, strict = false): BeamInput | null {
   if (validate({ ...i, nB: 2, nT: 2, phiB: 10, phiT: 10, phiS: 8, sS: 200 }).length) return null;
   const eff = effectsOf(i);
   const neg = Math.min(...eff.Mmin) < -1e-6, pos = Math.max(...eff.Mmax) > 1e-6;
@@ -364,7 +364,7 @@ export function suggest(i: BeamInput): BeamInput | null {
   const spacings = [300, 250, 200, 175, 150, 125, 100, 75];
   const weight = (c: BeamInput) => c.nB * c.phiB ** 2 + c.nT * c.phiT ** 2 + (c.legs * c.phiS ** 2 * (i.h + i.bw / 2)) / c.sS;
   // Peite ja palo riippuvat lähtötiedoista, joita ehdotus ei muuta; ankkurointi vapautetaan vasta, jos muuta ratkaisua ei ole
-  for (const free of [["cover", "fire"], ["cover", "fire", "anch"]]) {
+  for (const free of strict ? [[]] : [["cover", "fire"], ["cover", "fire", "anch"]]) {
     let best: BeamInput | null = null;
     for (const phiS of [8, 10, 12]) {
       let found: BeamInput | null = null;
@@ -375,7 +375,7 @@ export function suggest(i: BeamInput): BeamInput | null {
           for (const sS of spacings) {
             const c = { ...base, sS }, r = designBeam(c, eff);
             if (r.errors.length) { skipTop = true; break; }
-            const bad = r.checks.filter((x) => !x.ok && !free.includes(x.id)).map((x) => x.id);
+            const bad = r.checks.filter((x) => !x.ok && !(free as string[]).includes(x.id)).map((x) => x.id);
             if (!bad.length) { found = c; break; }
             if (bad.some((x) => !["v", "rhow", "sl", "anch"].includes(x))) { skipTop = bad.some((x) => ["mpos", "asB", "wkB", "ssB", "st", "vmax"].includes(x)); break; }
           }

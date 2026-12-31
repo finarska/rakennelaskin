@@ -4,6 +4,8 @@ import { DEFAULT_INPUT, designColumn, emptyLoad, suggest, validate, type AxisKey
 import { COVER_DUR, type Exposure } from "@/lib/seina/design";
 import { LOAD_TYPES, type LoadType } from "@/lib/seina/loads";
 import { CONCRETES, type Cement } from "@/lib/seina/materials";
+import { columnFireOpen, searchColumn, type ColumnVary } from "@/lib/haku";
+import { Haku, STEPS, type Step } from "../Haku";
 import { Field, Num, Select, Sym } from "../seina/fields";
 import { InteractionChart, type ChartPoint } from "../seina/figures";
 import { SectionDrawing } from "./SectionDrawing";
@@ -19,6 +21,8 @@ export default function ColumnCalculator() {
   const [i, setI] = useState<ColumnInput>(DEFAULT_INPUT);
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
+  const [step, setStep] = useState<Step>("20");
+  const [vary, setVary] = useState<ColumnVary>("both");
 
   useEffect(() => {
     try {
@@ -121,6 +125,17 @@ export default function ColumnCalculator() {
               <span role="status">{note}</span>
             </div>
             <p className="hint" style={{ gridColumn: "1 / -1" }}>Betonipeite mitataan haan pintaan.{!i.round && " Sivun tankomäärään lasketaan myös nurkkatangot."}</p>
+          </fieldset>
+
+          <fieldset className="haku-set">
+            <legend>Pienin riittävä poikkileikkaus</legend>
+            <Haku input={i} search={(x) => searchColumn(x, Number(step), vary)} onPick={(s) => { setNote(""); setI(s); }} button="Etsi pienin ratkaisu" auto
+              none="Mikään kokeiltu koko (enintään 1200 mm, sivusuhde enintään 4) ei riitä. Tarkista lähtötiedot tai nosta betonin lujuutta."
+              heads={["Koko", "Raudoitus", "Teräs kg/m"]} note={() => `Pienin on ylimpänä. Isommat koot ovat mukana, jos ne vähentävät terästä vähintään 5 %. Teräsmäärässä ei ole jatkoksia eikä ankkurointeja.${columnFireOpen(i) ? " Palonkestoa ei ole tarkistettu, koska menetelmä A ei sovellu tähän pilariin." : ""}`}>
+              {!i.round && <Field label="Muuttuva mitta"><Select<ColumnVary> label="Muuttuva mitta" value={vary} onChange={setVary} options={[["both", "Neliö, h = b"], ["h", "Vain h"], ["b", "Vain b"]]} /></Field>}
+              <Field label="Mittojen jako"><Select<Step> label="Mittojen jako" value={step} onChange={setStep} options={STEPS} /></Field>
+            </Haku>
+            <p className="hint" style={{ gridColumn: "1 / -1" }}>Haku muuttaa mitat ja raudoituksen sekä kasvattaa betonipeitettä, jos rasitusluokka tai palo sitä vaatii. Pääraudoitus on alle 4 % betonin alasta.</p>
           </fieldset>
 
           <fieldset className={`loads${i.biaxial ? " wide" : ""}`}>

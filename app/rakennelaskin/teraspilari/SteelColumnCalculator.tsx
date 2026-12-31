@@ -5,6 +5,8 @@ import { STEELS, type Steel } from "@/lib/teras/materials";
 import { SERIES_LABEL, profilesOf, type AnySeries } from "@/lib/teras/profiles";
 import { canLTB } from "@/lib/teras/stability";
 import { LOAD_TYPES, type LoadType } from "@/lib/seina/loads";
+import { searchSteelColumn } from "@/lib/haku";
+import { Haku } from "../Haku";
 import { Field, Num, Select, Sym } from "../seina/fields";
 import { ProfileDrawing } from "./ProfileDrawing";
 
@@ -87,6 +89,9 @@ export default function SteelColumnCalculator() {
               <button className="primary" onClick={onSuggest}>Ehdota profiili</button>
               <span role="status">{note}</span>
             </div>
+            <Haku input={i} search={searchSteelColumn} onPick={(s) => { setNote(""); setI(s); }} button="Vertaa kaikkia sarjoja" auto={false}
+              none="Minkään sarjan profiili ei riitä. Kokeile lujempaa teräslajia tai lisää tuentaa."
+              heads={["Profiili", "Korkeus", "Massa kg/m"]} note={() => `Kunkin sarjan kevein riittävä profiili teräslajilla ${i.steel}, kevein ylimpänä.${i.fire !== "-" ? " Palosuojauksen tarve ei estä valintaa." : ""}`} />
           </fieldset>
 
           <fieldset>

@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_INPUT, designBeam, suggest, validate, type BeamInput, type Fire } from "@/lib/palkki/design";
 import { SYSTEMS, type BeamLoad, type System } from "@/lib/palkki/statics";
+import { searchBeam } from "@/lib/haku";
+import { Haku, STEPS, type Step } from "../Haku";
 import { COVER_DUR, type Exposure } from "@/lib/seina/design";
 import { LOAD_TYPES, type LoadType } from "@/lib/seina/loads";
 import { CONCRETES, type Cement } from "@/lib/seina/materials";
@@ -19,6 +21,8 @@ export default function BeamCalculator() {
   const [i, setI] = useState<BeamInput>(DEFAULT_INPUT);
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
+  const [step, setStep] = useState<Step>("20");
+  const [vary, setVary] = useState<"h" | "b">("h");
 
   useEffect(() => {
     try {
@@ -122,6 +126,17 @@ export default function BeamCalculator() {
               <span role="status">{note}</span>
             </div>
             <p className="hint" style={{ gridColumn: "1 / -1" }}>Tangot jaetaan automaattisesti useampaan kerrokseen, jos ne eivät mahdu yhteen.{freeEnd ? " Ankkurointi tuella on alatankojen suora pituus tuen reunasta tangon päähän." : ""}</p>
+          </fieldset>
+
+          <fieldset className="haku-set">
+            <legend>Pienin riittävä poikkileikkaus</legend>
+            <Haku input={i} search={(x) => searchBeam(x, Number(step), vary)} onPick={(s) => { setNote(""); setI(s); }} button="Etsi pienin ratkaisu" auto
+              none="Mikään kokeiltu koko ei riitä. Kokeile toista muuttuvaa mittaa, pidempää ankkurointia tuella tai lujempaa betonia."
+              heads={["Leveys × korkeus", "Raudoitus", "Teräs kg/m"]} note={() => "Pienin on ylimpänä. Isommat koot ovat mukana, jos ne vähentävät terästä vähintään 5 %. Teräsmäärässä ei ole jatkoksia eikä ankkurointeja."}>
+              <Field label="Muuttuva mitta"><Select<"h" | "b"> label="Muuttuva mitta" value={vary} onChange={setVary} options={[["h", "Korkeus"], ["b", "Leveys"]]} /></Field>
+              <Field label="Mittojen jako"><Select<Step> label="Mittojen jako" value={step} onChange={setStep} options={STEPS} /></Field>
+            </Haku>
+            <p className="hint" style={{ gridColumn: "1 / -1" }}>Haku muuttaa valitun mitan ja raudoituksen sekä kasvattaa betonipeitettä, jos rasitusluokka tai palo sitä vaatii. Hakojen leikkeet ja ankkurointipituus pysyvät ennallaan.</p>
           </fieldset>
 
           <fieldset>

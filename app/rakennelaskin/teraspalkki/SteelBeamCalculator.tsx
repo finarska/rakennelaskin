@@ -6,6 +6,8 @@ import { STEELS, type Steel } from "@/lib/teras/materials";
 import { profilesOf, SERIES_LABEL, type AnySeries } from "@/lib/teras/profiles";
 import { DEFAULT_INPUT, designSteelBeam, RESTRAINTS, suggest, validate, type LoadLevel, type Restraint, type SteelBeamInput, type SteelFire } from "@/lib/teraspalkki/design";
 import { ForceDiagrams } from "../palkki/figures";
+import { searchSteelBeam } from "@/lib/haku";
+import { Haku } from "../Haku";
 import { Field, Num, Select, Sym } from "../seina/fields";
 import { SteelSection } from "./SteelSection";
 
@@ -88,6 +90,9 @@ export default function SteelBeamCalculator() {
               <button className="primary" onClick={onSuggest}>Ehdota profiili</button>
               <span role="status">{note}</span>
             </div>
+            <Haku input={i} search={searchSteelBeam} onPick={(s) => { setNote(""); setI(s); }} button="Vertaa kaikkia sarjoja" auto={false}
+              none="Minkään sarjan profiili ei riitä. Kokeile lujempaa teräslajia tai lisää tuentaa."
+              heads={["Profiili", "Korkeus", "Massa kg/m"]} note={() => `Kunkin sarjan kevein riittävä profiili teräslajilla ${i.steel}, kevein ylimpänä.${i.stiffened ? "" : " Putkilta ei ole tarkistettu seinämän paikallista kestävyyttä tuella ja pistekuormien kohdalla."}`} />
           </fieldset>
 
           <fieldset className="loads">

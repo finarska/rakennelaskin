@@ -24,6 +24,15 @@ npm test           # laskennan testit
 npm run build
 ```
 
+## Pienimmän riittävän ratkaisun haku
+
+`lib/haku.ts` ja `app/rakennelaskin/Haku.tsx`. Haku kokeilee koot pienimmästä alkaen ja hyväksyy vain ratkaisun, jonka kaikki tarkistukset täyttyvät.
+
+- Seinä, pilari ja palkki: ensin pienin poikkileikkaus, sitten sille kevein raudoitus. Isompi koko on mukana, jos teräs vähenee vähintään 5 %. Betonipeite kasvaa vain rasitusluokan tai palon vaatiessa, betonin lujuus ei muutu.
+- Rajat: seinän pystyraudoitus enintään 0,02·Ac, pilarin pääraudoitus alle 0,04·Ac, palkin vetoteräs myötää murtorajatilassa.
+- Pilari, johon palon menetelmä A ei sovellu (masto tai l0 yli 6 m): haku tehdään ilman paloa, ja palonkesto jää avoimeksi.
+- Teräspalkki ja -pilari: kunkin profiilisarjan kevein riittävä profiili.
+
 ## Teräsbetoniseinän laskentaperusteet
 
 | Asia | Kohta |

@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { COVER_DUR, DEFAULT_INPUT, designWall, suggest, validate, type Exposure, type Fire, type WallInput } from "@/lib/seina/design";
 import { LOAD_TYPES, type LoadRow, type LoadType } from "@/lib/seina/loads";
 import { CONCRETES, type Cement } from "@/lib/seina/materials";
+import { searchWall } from "@/lib/haku";
+import { Haku, STEPS, type Step } from "../Haku";
 import { Field, Num, Select, Sym } from "./fields";
 import { InteractionChart, SectionDrawing } from "./figures";
 
@@ -17,6 +19,7 @@ export default function WallCalculator() {
   const [i, setI] = useState<WallInput>(DEFAULT_INPUT);
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
+  const [step, setStep] = useState<Step>("10");
 
   useEffect(() => {
     try {
@@ -103,6 +106,16 @@ export default function WallCalculator() {
               <button className="primary" onClick={onSuggest}>Ehdota raudoitus</button>
               <span role="status">{note}</span>
             </div>
+          </fieldset>
+
+          <fieldset className="haku-set">
+            <legend>Pienin riittävä poikkileikkaus</legend>
+            <Haku input={i} search={(x) => searchWall(x, Number(step))} onPick={(s) => { setNote(""); setI(s); }} button="Etsi pienin ratkaisu" auto
+              none="Mikään kokeiltu paksuus (enintään 600 mm tai neljäsosa pituudesta) ei riitä. Tarkista lähtötiedot tai nosta betonin lujuutta."
+              heads={["Paksuus", "Raudoitus", "Teräs kg/m²"]} note={() => "Pienin on ylimpänä. Isommat koot ovat mukana, jos ne vähentävät terästä vähintään 5 %. Teräsmäärässä ei ole jatkoksia eikä ankkurointeja."}>
+              <Field label="Mittojen jako"><Select<Step> label="Mittojen jako" value={step} onChange={setStep} options={STEPS} /></Field>
+            </Haku>
+            <p className="hint" style={{ gridColumn: "1 / -1" }}>Haku muuttaa paksuuden ja raudoituksen sekä kasvattaa betonipeitettä, jos rasitusluokka tai palo sitä vaatii. Pystyraudoitus on enintään 2 % betonin alasta.</p>
           </fieldset>
 
           <fieldset className="loads">

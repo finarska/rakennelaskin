@@ -450,14 +450,15 @@ function dedupe(p: ColumnPoint[]): ColumnPoint[] {
 /**
  * Etsii pienimmän pääraudoituksen ja sille haat niin, että raudoituksen tarkistukset täyttyvät.
  * Jos palonkesto ei täyty millään, palauttaa muut ehdot täyttävän raudoituksen. Betonipeitettä ehdotus ei muuta.
+ * maxRho rajaa kokeiltavan pääraudoituksen määrän As/Ac.
  */
-export function suggest(i: ColumnInput): ColumnInput | null {
+export function suggest(i: ColumnInput, maxRho = Infinity): ColumnInput | null {
   const layouts = i.round ? [6, 8, 10, 12, 16].map((nRound) => ({ nRound }))
     : [2, 3, 4, 5, 6].flatMap((nB) => [2, 3, 4, 5, 6].map((nH) => ({ nB, nH })));
   const cand = [12, 16, 20, 25, 32].flatMap((phi) => layouts.map((l) => {
     const c = { ...i, phi, phiL: Math.max(8, Math.ceil(phi / 4)), ...l };
     return { c, As: barCount(c) * phi * phi };
-  })).sort((x, y) => x.As - y.As || barCount(x.c) - barCount(y.c));
+  })).filter((x) => (x.As * Math.PI) / 4 < maxRho * (i.round ? (Math.PI * i.h ** 2) / 4 : i.b * i.h)).sort((x, y) => x.As - y.As || barCount(x.c) - barCount(y.c));
   let fallback: ColumnInput | null = null;
   let tries = 0;
   const passes = (c: ColumnInput, skip: string[]) => {

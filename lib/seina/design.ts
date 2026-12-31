@@ -82,7 +82,7 @@ const fi = (x: number, n = 0) =>
   x.toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 
 /** Taulukko 5.4: [vähimmäispaksuus, a] sarakkeille μfi 0,35 (1-/2-puolinen) ja 0,7 (1-/2-puolinen). */
-const FIRE_TABLE: Record<Exclude<Fire, "-">, [number, number][]> = {
+export const FIRE_TABLE: Record<Exclude<Fire, "-">, [number, number][]> = {
   "REI 30": [[100, 10], [120, 10], [120, 10], [120, 10]],
   "REI 60": [[110, 10], [120, 10], [130, 10], [140, 10]],
   "REI 90": [[120, 20], [140, 10], [140, 25], [170, 25]],
@@ -333,8 +333,8 @@ function dedupe(p: SectionResult[]): SectionResult[] {
   return [...m.values()];
 }
 
-/** Etsii pienimmän pystyteräsmäärän (ja sille vaakaraudoituksen), jolla kaikki raudoituksen tarkistukset täyttyvät. */
-export function suggest(i: WallInput): WallInput | null {
+/** Etsii pienimmän pystyteräsmäärän (ja sille vaakaraudoituksen), jolla raudoituksen tarkistukset täyttyvät; strict vaatii myös peitteen ja palon. */
+export function suggest(i: WallInput, strict = false): WallInput | null {
   if (validate({ ...i, twoLayers: false }).length) return null;
   const S = [100, 125, 150, 200, 250, 300, 400];
   const area = (p: number, s: number) => (p * p) / s;
@@ -350,7 +350,7 @@ export function suggest(i: WallInput): WallInput | null {
     const r = designWall(c);
     if (r.errors.length) continue;
     // Peite ja palo riippuvat myös lähtötiedoista, joita ehdotus ei muuta
-    if (r.checks.every((x) => x.ok || x.id === "cover" || x.id === "fire")) return c;
+    if (r.checks.every((x) => x.ok || (!strict && (x.id === "cover" || x.id === "fire")))) return c;
   }
   return null;
 }
