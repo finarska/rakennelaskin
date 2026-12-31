@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EARTH_DEFAULT, K0, Kah, earth, type EarthInput } from "./earth";
 import { SNOW_DEFAULT, exposureCoef, mu1, mu2, muwLimit, snow, type SnowInput } from "./snow";
-import { WIND_DEFAULT, cpeA, gust, roofCpe, strips, wallCpe, wind, type WindInput } from "./wind";
+import { cpeA, roofCpe, roofZones } from "./roof";
+import { WIND_DEFAULT, forceCoef, gust, strips, wallCpe, wind, type WindInput } from "./wind";
 
 const W = (p: Partial<WindInput>) => wind({ ...WIND_DEFAULT, ...p }).values!;
 const S = (p: Partial<SnowInput>) => snow({ ...SNOW_DEFAULT, ...p }).values!;
@@ -26,7 +27,7 @@ describe("tuuli", () => {
   });
   it("korkeusvyöhykkeet kuvan 7.4 mukaan", () => {
     expect(strips(8, 10)).toEqual([[0, 8]]); expect(strips(15, 10)).toEqual([[0, 10], [10, 15]]);
-    expect(strips(35, 10)).toEqual([[0, 10], [10, 17.5], [17.5, 25], [25, 35]]);
+    expect(strips(35, 10, 10)).toEqual([[0, 10], [10, 17.5], [17.5, 25], [25, 35]]); expect(strips(60, 25)).toEqual([[0, 25], [25, 30], [30, 35], [35, 60]]);
   });
   it("vyöhykejaon rajat h = b ja h = 2b, paine vyöhykkeen yläreunasta", () => {
     expect(strips(10, 10)).toEqual([[0, 10]]); expect(strips(20, 10)).toEqual([[0, 10], [10, 20]]); expect(strips(21, 10)).toHaveLength(3);
@@ -51,9 +52,49 @@ describe("tuuli", () => {
     const r = wind({ ...WIND_DEFAULT, x: 10, y: 10, h: 45 });
     expect(r.values!.dirs[0].strips[0].qp).toBeCloseTo(gust(10, "II").qp); expect(r.warnings.some((w) => w.includes("cscd"))).toBe(true);
   });
-  it("tasakaton vyöhykkeet täyttävät katon", () => {
-    const area = W({}).dirs[1].roof.filter((r) => r.c < 0).reduce((s, r) => s + r.size.split(" × ").reduce((p, x) => p * Number(x.replace(",", ".")), 1), 0);
-    expect(area).toBeCloseTo(240, 0);
+  it("kattovyöhykkeet täyttävät katon joka tapauksessa", () => {
+    for (const k of ["tasa", "harja0", "harja90", "pulpetti0", "pulpetti180", "pulpetti90"] as const)
+      for (const [b, d, e] of [[20, 12, 16], [12, 20, 12], [40, 3, 40], [10, 60, 10]])
+        expect(roofZones(k, b, d, e, 20, 10).flatMap((z) => z.rects).reduce((s, r) => s + r[2] * r[3], 0)).toBeCloseTo(b * d);
+  });
+  it("kaide: vyöhykkeet katon korkeudesta, paine kaiteen yläreunasta (kuva 7.6)", () => {
+    const d = W({ x: 40, y: 20, h: 8, hp: 0.8 }).dirs[0]; // e = 2h = 16
+    expect(d.roof[0].zones[0].rects[0]).toEqual([0, 0, 4, 1.6]); expect(d.roofQ).toBeCloseTo(gust(8.8, "II").qp);
+  });
+  it("korkea pulpetti: yläräystään puolelta tuuli antaa suuremman voiman kuin pelkät seinät", () => {
+    const p = { x: 20, y: 10, h: 8 };
+    expect(W({ ...p, roofType: "pulpetti", slope: 20 }).dirs[0].F).toBeGreaterThan(W(p).dirs[0].F);
+    expect(wind({ ...WIND_DEFAULT, ...p, roofType: "pulpetti", slope: 45 }).values).toBeNull(); // katto korkeampi kuin rakennus
+  });
+});
+
+describe("tuuli: RIL 201-1 (2011)", () => {
+  const T: Record<string, number[]> = {
+    "0": [0.66, 0.66, 0.78, 0.96, 1.05, 1.09, 1.18, 1.24, 1.29, 1.33, 1.37, 1.4], I: [0.42, 0.42, 0.52, 0.65, 0.73, 0.76, 0.83, 0.88, 0.92, 0.95, 0.98, 1.01],
+    II: [0.39, 0.39, 0.39, 0.53, 0.61, 0.65, 0.72, 0.77, 0.82, 0.85, 0.88, 0.91], III: [0.35, 0.35, 0.35, 0.35, 0.43, 0.47, 0.55, 0.6, 0.65, 0.68, 0.72, 0.74], IV: [0.32, 0.32, 0.32, 0.32, 0.32, 0.32, 0.4, 0.45, 0.5, 0.54, 0.57, 0.6],
+  };
+  it("taulukko 4.2S", () => {
+    for (const t in T) [0, 1, 2, 5, 8, 10, 15, 20, 25, 30, 35, 40].forEach((z, k) => expect(gust(z, t as "II").qp).toBeCloseTo(T[t][k], 2));
+  });
+  it("esimerkki 9.2S: pintapaineet 223 ja 101 kN, voimakerroin 295 ja 114 kN", () => {
+    const x = W({ x: 30, y: 15, h: 12, cscd: 0.88 }).dirs[0], y = W({ x: 30, y: 15, h: 12, cscd: 0.92 }).dirs[1];
+    expect(Math.abs(x.F - 223)).toBeLessThan(1); expect(Math.abs(y.F - 101)).toBeLessThan(1);
+    expect(x.cf).toBeCloseTo(1.37, 2); expect(y.cf).toBeCloseTo(1.01, 2); expect(Math.abs(x.Fcf - 295)).toBeLessThan(1); expect(Math.abs(y.Fcf - 114)).toBeLessThan(1);
+  });
+  it("esimerkki 9.4S: vyöhykepaineet ja voimat", () => {
+    const d = W({ terrain: "III", x: 25, y: 15, h: 60, roofType: "ei" }).dirs[0], w = (id: string, ze: number) => { const r = d.rows.find((q) => q.id === id && q.ze === ze)!; return r.qp * r.c10; };
+    expect(w("D", 25)).toBeCloseTo(0.52, 2); expect(w("E", 25)).toBeCloseTo(-0.42, 2); expect(Math.abs(w("D", 60) - 0.66)).toBeLessThan(0.01); expect(w("E", 60)).toBeCloseTo(-0.54, 2);
+    expect(forceCoef(25, 15, 60)).toEqual({ lambda: expect.closeTo(3.36), cf: expect.closeTo(1.52, 2) });
+    expect(Math.abs(d.Fcf / 1490 - 1)).toBeLessThan(0.02); expect(Math.abs(d.Mcf / 50700 - 1)).toBeLessThan(0.02);
+    expect(Math.abs(d.F / d.corr / 1000 - 1.61)).toBeLessThan(0.02); // esimerkissä γe = 1,0
+  });
+  it("esimerkki 9.3S: harjakatto 15 × 30 m, h = 8 m, räystäs 4 m", () => {
+    const a = (Math.atan(4 / 7.5) * 180) / Math.PI, [x, y] = W({ x: 30, y: 15, h: 8, roofType: "harja", slope: a }).dirs;
+    const c = (d: typeof x) => Object.fromEntries(d.roof[0].zones.map((z) => [z.id, z]));
+    const p = c(x), r = c(y), near = (v: number | null, t: number, e = 0.01) => expect(Math.abs(v! - t)).toBeLessThan(e);
+    near(p.G.neg, -0.54); near(p.H.neg, -0.21); near(p.J.neg, -0.57); near(p.I.neg, -0.4); near(p.G.pos, 0.63); near(p.H.pos, 0.37); near(p.F.neg, -0.67, 0.03);
+    near(r.F.neg, -1.21); near(r.G.neg, -1.51); near(r.H.neg, -0.77); near(r.I.neg, -0.5);
+    expect(p.F.rects[0]).toEqual([0, 0, 4, expect.closeTo(1.6)]); expect(r.F.rects[0][2]).toBeCloseTo(3.75);
   });
 });
 

@@ -110,7 +110,7 @@ details { margin-top: 8px; font-size: 14px; } summary { cursor: pointer; color: 
 table.load-table { min-width: 520px; } .load-table td, .load-table td:nth-child(n) { width: auto; } .k-box { width: 12px; height: 12px; border-radius: 3px; }
 .values.load-table td { border-top: 1px solid var(--line); }
 @media print { .inputs > button { display: none; } table.load-table { min-width: 0; } }
-table.heights { min-width: 380px; }
+table.heights { min-width: 500px; }
 .own-layers { list-style: none; margin: 0; padding: 0; clear: both; } .own-layers li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 .own-mat { display: flex; gap: 6px; } .own-mat select { flex: 1; } .own-mat .del { flex: 0 0 34px; }
 .own-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .own-nums span { display: block; font-size: 13px; color: var(--muted); }

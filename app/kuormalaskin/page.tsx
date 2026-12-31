@@ -10,7 +10,7 @@ export default function Page() {
       </Link>
       <Link className="tile" href="/kuormalaskin/tuuli">
         <strong>Tuulikuorma</strong>
-        <span>Puuskanopeuspaine, tuulenpaine korkeusvyöhykkeittäin, julkisivun ja tasakaton vyöhykkeiden paineet sekä seinien kokonaisvoima. SFS-EN 1991-1-4 ja Suomen kansallinen liite.</span>
+        <span>Puuskanopeuspaine, tuulenpaine korkeusvyöhykkeittäin, julkisivun sekä tasa-, harja- ja pulpettikaton vyöhykkeiden paineet ja rakennuksen kokonaisvoima. SFS-EN 1991-1-4 ja Suomen kansallinen liite.</span>
       </Link>
       <Link className="tile" href="/kuormalaskin/lumi">
         <strong>Lumikuorma</strong>

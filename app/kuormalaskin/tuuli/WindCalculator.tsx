@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
-import { TERRAINS, WIND_DEFAULT, gust, validateWind, wind, type Terrain, type WindDir, type WindInput } from "@/lib/kuormat/wind";
+import type { RoofType } from "@/lib/kuormat/roof";
+import { TERRAINS, WIND_DEFAULT, eaves, gust, validateWind, wind, type Terrain, type WindDir, type WindInput } from "@/lib/kuormat/wind";
 import { Field, Num, Select } from "@/app/rakennelaskin/seina/fields";
 import { Calc, Problems, Rows, Warnings, fmt, numField, sgn, useStored } from "../shared";
 
@@ -33,6 +34,31 @@ function Plan({ d }: { d: WindDir }) {
   );
 }
 
+/** Fup ja Flow alaindeksillä. */
+const Zone = ({ id }: { id: string }) => <>{id[0]}{id.length > 1 && <sub>{id.slice(1)}</sub>}</>;
+
+/** Katon vyöhykkeet pohjassa, tuuli ylhäältä. Kapeiden vyöhykkeiden tunnukset ovat kuvan vieressä. */
+function RoofPlan({ d, zones, ridge }: { d: WindDir; zones: WindDir["roof"][number]["zones"]; ridge: "poikki" | "suuntaan" | null }) {
+  const k = Math.max(d.b / 300, d.d / 240), fs = 12 * k, pad = (520 * k - d.b) / 2;
+  return (
+    <svg viewBox={`${-pad} ${-46 * k} 520 1`.replace("520 1", `${d.b + 2 * pad} ${d.d + 54 * k}`)} role="img" aria-label={`Katon vyöhykkeet: ${zones.map((z) => z.id).join(", ")}`}>
+      {[0.2, 0.5, 0.8].map((t) => <g key={t}>
+        <path className="load" d={`M${d.b * t} ${-40 * k}V${-20 * k}`} style={{ strokeWidth: 2.5 * k }} />
+        <path className="load-head" d={`M${d.b * t} ${-10 * k}l${-5 * k} ${-10 * k}h${10 * k}Z`} />
+      </g>)}
+      {zones.map((z, n) => z.rects.map(([x, y, w, h], m) => {
+        const fits = w > 16 * k && h > 14 * k, left = x < 1e-9;
+        return <g key={`${n}-${m}`}>
+          <rect className="steel" x={x} y={y} width={w} height={h} style={{ strokeWidth: k, fillOpacity: Math.max(0.1, 0.6 - 0.12 * n) }} />
+          {fits ? <text className="load-text" style={{ fontSize: fs }} x={x + w / 2} y={y + h / 2 + fs * 0.35} textAnchor="middle">{z.id}</text>
+            : (left || Math.abs(x + w - d.b) < 1e-9 || z.id === "G") && <text style={{ fontSize: fs }} x={left && z.id !== "G" ? -6 * k : z.id === "G" ? x + w / 2 : d.b + 6 * k} y={z.id === "G" ? -2 * k : y + h / 2 + fs * 0.35} textAnchor={z.id === "G" ? "middle" : left ? "end" : "start"}>{z.id === "G" && m > 0 ? "" : z.id}</text>}
+        </g>;
+      }))}
+      {ridge && <path className="limit" style={{ strokeWidth: 3 * k, stroke: "var(--ink)", strokeDasharray: "none" }} d={ridge === "poikki" ? `M0 ${d.d / 2}H${d.b}` : `M${d.b / 2} 0V${d.d}`} />}
+    </svg>
+  );
+}
+
 function Direction({ d, i }: { d: WindDir; i: WindInput }) {
   const many = d.strips.length > 1, side = d.key.toUpperCase();
   return (
@@ -40,20 +66,28 @@ function Direction({ d, i }: { d: WindDir; i: WindInput }) {
       <h2>Tuuli sivua {side} vastaan</h2>
       <figure style={{ marginTop: 0 }}><figcaption>Seinävyöhykkeet pohjassa, e = {fmt(d.e, 1)} m, h/d = {fmt(d.hd)}</figcaption><Plan d={d} /></figure>
       <div className="scroll"><table className="values load-table">
-        <thead><tr><th>Vyöhyke</th>{many && <th>Korkeus<small>m</small></th>}<th>Leveys<small>m</small></th><th>q<sub>p</sub>(z<sub>e</sub>)<small>kN/m²</small></th><th>c<sub>pe,10</sub></th><th>c<sub>pe,1</sub></th><th>c<sub>pe</sub><small>A = {fmt(i.area, 1)} m²</small></th><th>Suurin paine<small>kN/m²</small></th><th>Suurin imu<small>kN/m²</small></th></tr></thead>
+        <thead><tr><th>Vyöhyke</th>{many && <th>Korkeus<small>m</small></th>}<th>Leveys<small>m</small></th><th>q<sub>p</sub>(z<sub>e</sub>)<small>kN/m²</small></th><th>c<sub>pe,10</sub></th><th>c<sub>pe,1</sub></th><th>c<sub>pe</sub><small>A</small></th><th>Suurin paine<small>kN/m²</small></th><th>Suurin imu<small>kN/m²</small></th></tr></thead>
         <tbody>{d.rows.map((r) => (
           <tr key={r.id + r.z1}><td><strong>{r.id}</strong></td>{many && <td>{fmt(r.z1, 1)}–{fmt(r.z2, 1)}</td>}<td>{fmt(r.width)}</td><td>{fmt(r.qp)}</td><td>{sgn(r.c10)}</td><td>{sgn(r.c1)}</td><td>{sgn(r.c)}</td>
             <td>{r.press > 0 ? sgn(r.press) : "–"}</td><td>{r.suct < 0 ? sgn(r.suct) : "–"}</td></tr>
         ))}</tbody>
       </table></div>
-      {d.roof.length > 0 && <>
-        <figcaption style={{ marginTop: 16 }}>Tasakatto, e = {fmt(d.roofE, 1)} m</figcaption>
+      {d.roof.map((g) => <div key={g.title}>
+        <figure><figcaption>{g.title}</figcaption><RoofPlan d={d} zones={g.zones} ridge={g.title.startsWith("Harja") ? (d.key === i.ridge ? "poikki" : "suuntaan") : null} /></figure>
         <div className="scroll"><table className="values load-table">
-          <thead><tr><th>Vyöhyke</th><th>Koko<small>m</small></th><th>c<sub>pe</sub><small>A = {fmt(i.area, 1)} m²</small></th><th>Suurin paine<small>kN/m²</small></th><th>Suurin imu<small>kN/m²</small></th></tr></thead>
-          <tbody>{d.roof.map((r, k) => <tr key={k}><td><strong>{r.id}</strong></td><td>{r.size}</td><td>{sgn(r.c)}</td><td>{r.press > 0 ? sgn(r.press) : "–"}</td><td>{r.suct < 0 ? sgn(r.suct) : "–"}</td></tr>)}</tbody>
+          <thead><tr><th>Vyöhyke</th><th>Koko<small>m, vaakaprojektio</small></th><th>c<sub>pe</sub><small>imu</small></th><th>c<sub>pe</sub><small>paine</small></th><th>Suurin paine<small>kN/m²</small></th><th>Suurin imu<small>kN/m²</small></th></tr></thead>
+          <tbody>{g.zones.map((r) => <tr key={r.id}><td><strong><Zone id={r.id} /></strong></td><td>{r.rects.length > 1 ? `${r.rects.length} × ` : ""}{fmt(r.rects[0][2])} × {fmt(r.rects[0][3])}</td><td>{r.neg === null ? "–" : sgn(r.neg)}</td><td>{r.pos === null ? "–" : sgn(r.pos)}</td><td>{r.press > 0 ? sgn(r.press) : "–"}</td><td>{r.suct < 0 ? sgn(r.suct) : "–"}</td></tr>)}</tbody>
         </table></div>
-      </>}
-      <Rows rows={[["Seinien tuulikuorman resultantti F", `${fmt(d.F, 1)} kN`], ["Kaatava momentti maanpinnan tasossa", `${fmt(d.M, 0)} kNm`], ["Korrelaatiokerroin, 7.2.2(3)", fmt(d.corr)]]} />
+      </div>)}
+      <h2>Kokonaisvoima, tuuli sivua {side} vastaan</h2>
+      <div className="scroll"><table className="values load-table">
+        <thead><tr><th>Laskentatapa</th><th>Kerroin</th><th>Voima F<sub>w</sub><small>kN</small></th><th>Kaatava momentti<small>kNm</small></th></tr></thead>
+        <tbody>
+          <tr><td>Pintapaineet D ja E</td><td>γ<sub>e</sub> = {fmt(d.corr)}</td><td>{d.F >= d.Fcf ? <strong>{fmt(d.F, 1)}</strong> : fmt(d.F, 1)}</td><td>{d.M >= d.Mcf ? <strong>{fmt(d.M, 0)}</strong> : fmt(d.M, 0)}</td></tr>
+          <tr><td>Voimakerroin</td><td>c<sub>f</sub> = {fmt(d.cf)}, λ = {fmt(d.lambda, 1)}</td><td>{d.Fcf > d.F ? <strong>{fmt(d.Fcf, 1)}</strong> : fmt(d.Fcf, 1)}</td><td>{d.Mcf > d.M ? <strong>{fmt(d.Mcf, 0)}</strong> : fmt(d.Mcf, 0)}</td></tr>
+        </tbody>
+      </table></div>
+      <p className="hint">Tavat ovat vaihtoehtoisia (RIL 201-1, 5.3.1S ja 5.3.2S). Suurempi arvo on lihavoitu, ja se on varmalla puolella. Voimakerroin sisältää kitkan.</p>
     </>
   );
 }
@@ -138,18 +172,18 @@ function Heights({ i, dirs }: { i: WindInput; dirs: WindDir[] | null }) {
           <Cases active={caseOf(i.h, d.b)} />
           <p className="hint">{CASE_TEXT[caseOf(i.h, d.b)]}</p>
           <div className="scroll"><table className="values load-table heights">
-            <thead><tr><th>Vyöhyke<small>m</small></th><th>z<sub>e</sub><small>m</small></th><th>q<sub>p</sub>(z<sub>e</sub>)<small>kN/m²</small></th><th>w = c<sub>p</sub> · q<sub>p</sub><small>kN/m²</small></th></tr></thead>
-            <tbody>{[...d.strips].reverse().map((x) => <tr key={x.z1}><td>{fmt(x.z1, 1)}–{fmt(x.z2, 1)}</td><td>{fmt(x.z2, 1)}</td><td>{fmt(x.qp)}</td><td><strong>{fmt(cp * x.qp)}</strong></td></tr>)}</tbody>
+            <thead><tr><th>Vyöhyke<small>m</small></th><th>z<sub>e</sub><small>m</small></th><th>q<sub>p</sub>(z<sub>e</sub>)<small>kN/m²</small></th><th>D: q<sub>p</sub> · c<sub>pe</sub><small>kN/m²</small></th><th>E: q<sub>p</sub> · c<sub>pe</sub><small>kN/m²</small></th><th>w = c<sub>p</sub> · q<sub>p</sub><small>kN/m²</small></th></tr></thead>
+            <tbody>{[...d.strips].reverse().map((x) => <tr key={x.z1}><td>{fmt(x.z1, 1)}–{fmt(x.z2, 1)}</td><td>{fmt(x.z2, 1)}</td><td>{fmt(x.qp)}</td>{(["D", "E"] as const).map((n) => <td key={n}>{sgn(x.qp * d.zones.find((o) => o.id === n)!.c10)}</td>)}<td><strong>{fmt(cp * x.qp)}</strong></td></tr>)}</tbody>
           </table></div>
         </div>
       ))}
-      <p className="hint">Arvolla c<sub>p</sub> = 1 tulos on puuskanopeuspaine. Esimerkiksi tuulenpuoleisella seinällä ulko- ja sisäpuolinen kerroin yhdessä ovat noin 0,8 + 0,3 = 1,1. Suomessa sivuseinille ja suojanpuoleiselle seinälle käytetään samoja vyöhykkeitä.</p>
+      <p className="hint">Sarakkeet D ja E ovat ulkopuolinen paine tuulen ja suojan puolella kertoimella c<sub>pe,10</sub>. Arvolla c<sub>p</sub> = 1 viimeinen sarake on puuskanopeuspaine. Esimerkiksi tuulenpuoleisella seinällä ulko- ja sisäpuolinen kerroin yhdessä ovat noin 0,8 + 0,3 = 1,1. Suomessa sivuseinille ja suojanpuoleiselle seinälle käytetään samoja vyöhykkeitä.</p>
     </fieldset>
   );
 }
 
 export default function WindCalculator() {
-  const [i, setI] = useStored<WindInput>("rakennelaskin.kuormat.tuuli.v1", WIND_DEFAULT, (v) => v.terrain in TERRAINS && !validateWind(v).length);
+  const [i, setI] = useStored<WindInput>("rakennelaskin.kuormat.tuuli.v1", WIND_DEFAULT, (v) => v.terrain in TERRAINS && ["ei", "tasa", "harja", "pulpetti"].includes(v.roofType) && ["x", "y"].includes(v.ridge) && !validateWind(v).length);
   const r = useMemo(() => wind(i), [i]), N = numField(i, setI), v = r.values;
   return (
     <Calc title="Tuulikuorma" code="SFS-EN 1991-1-4">
@@ -168,9 +202,15 @@ export default function WindCalculator() {
           {N("area", "Osan kuormitusala A", "m²")}
           {N("cpiMax", "Sisäpuolinen painekerroin, suurin", undefined, <>Sisäpuolinen c<sub>pi</sub>, suurin</>)}
           {N("cpiMin", "Sisäpuolinen painekerroin, pienin", undefined, <>Sisäpuolinen c<sub>pi</sub>, pienin</>)}
-          <Field label="Tasakatto"><Select label="Tasakatto" value={i.roof ? "k" : "e"} onChange={(x) => setI((p) => ({ ...p, roof: x === "k" }))} options={[["k", "Laske vyöhykkeet"], ["e", "Ei lasketa"]]} /></Field>
-          {i.roof && N("hp", "Kaiteen korkeus", "m")}
-          <p className="hint" style={{ gridColumn: "1 / -1" }}>Kuormitusala on mitoitettavan osan ala, esimerkiksi kiinnikkeelle 1 m² ja rungolle vähintään 10 m². Arvot +0,2 ja −0,3 sopivat, kun julkisivussa ei ole hallitsevaa aukkoa (7.2.9).</p>
+          <Field label="Katto"><Select<RoofType> label="Katto" value={i.roofType} onChange={(roofType) => setI((p) => ({ ...p, roofType }))} options={[["tasa", "Tasakatto"], ["harja", "Harjakatto"], ["pulpetti", "Pulpettikatto"], ["ei", "Ei lasketa"]]} /></Field>
+          {i.roofType === "tasa" && N("hp", "Kaiteen korkeus", "m")}
+          {(i.roofType === "harja" || i.roofType === "pulpetti") && <>
+            {N("slope", "Katon kaltevuus", "°")}
+            <Field label={i.roofType === "harja" ? "Harjan suunta" : "Räystään suunta"}><Select<"x" | "y"> label="Harjan tai räystään suunta" value={i.ridge} onChange={(ridge) => setI((p) => ({ ...p, ridge }))} options={[["x", "Sivun X suuntaan"], ["y", "Sivun Y suuntaan"]]} /></Field>
+          </>}
+          {i.h > 2 * Math.min(i.x, i.y) && N("hs", "Välivyöhykkeen korkeus enintään", "m")}
+          {(i.roofType === "harja" || i.roofType === "pulpetti") && v && <p className="hint" style={{ gridColumn: "1 / -1" }}>Korkeus h mitataan {i.roofType === "harja" ? "harjalle" : "yläräystäälle"}. {i.roofType === "harja" ? "Räystään" : "Alaräystään"} korkeudeksi tulee {fmt(eaves(i))} m.</p>}
+          <p className="hint" style={{ gridColumn: "1 / -1" }}>Kuormitusala on mitoitettavan osan ala, esimerkiksi kiinnikkeelle 1 m² ja rungolle vähintään 10 m². Kertoimissa käytetään enintään vyöhykkeen omaa alaa. Arvot +0,2 ja −0,3 sopivat, kun julkisivussa ei ole hallitsevaa aukkoa (7.2.9).</p>
         </fieldset>
         <Heights i={i} dirs={v ? v.dirs : null} />
         <button onClick={() => setI(WIND_DEFAULT)}>Palauta esimerkki</button>
@@ -188,7 +228,7 @@ export default function WindCalculator() {
           {v.dirs.map((d) => <Direction key={d.key} d={d} i={i} />)}
         </>}
         <h2>Rajaukset</h2>
-        <p className="hint">Paineet sisältävät ulko- ja sisäpuolisen paineen yhteisvaikutuksen. Positiivinen paine painaa pintaa sisäänpäin ja negatiivinen vetää ulospäin. Laskuri koskee pohjaltaan suorakaiteen muotoista rakennusta. Resultantti lasketaan seinien D ja E paineista, eikä siinä ole kattoa, kaidetta, kitkaa tai epäkeskisyyttä. Tasakatto oletetaan teräväräystäiseksi tai kaiteelliseksi. Laskuri ei käsittele kaltevia kattoja, katoksia, naapurirakennusten vaikutusta eikä pyörreirtoamista. Rakennesuunnittelija vastaa tulosten tarkistamisesta.</p>
+        <p className="hint">Paineet sisältävät ulko- ja sisäpuolisen paineen yhteisvaikutuksen. Positiivinen paine painaa pintaa sisäänpäin ja negatiivinen vetää ulospäin. Laskuri koskee pohjaltaan suorakaiteen muotoista rakennusta. Kokonaisvoima lasketaan alalle b · h harjan tai yläräystään korkeuteen asti. Siinä ei ole kaidetta eikä epäkeskisyyttä. Harjakaton tuulenpuoleisella ja suojanpuoleisella lappeella imu- ja painearvot yhdistetään neljäksi tapaukseksi, mutta samalla lappeella niitä ei sekoiteta. Tasakatto oletetaan teräväräystäiseksi tai kaiteelliseksi. Laskuri ei käsittele aumakattoja, sisätaitteisia kattoja, katoksia, räystäiden alapintaa, naapurirakennusten vaikutusta eikä pyörreirtoamista. Rakennesuunnittelija vastaa tulosten tarkistamisesta.</p>
       </section>
     </Calc>
   );

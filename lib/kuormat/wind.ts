@@ -1,4 +1,5 @@
-import { clamp, interp, outOfRange } from "./util";
+import { cpeA, roofZones, type RoofCase, type RoofType, type RoofZone } from "./roof";
+import { interp, outOfRange } from "./util";
 
 /** Tuulikuorma, SFS-EN 1991-1-4 ja ympäristöministeriön asetus 7/16. Yksiköt m, m/s ja kN/m². */
 
@@ -18,22 +19,36 @@ export interface WindInput {
   co: number; // pinnanmuotokerroin
   x: number; // rakennuksen sivu X
   y: number; // rakennuksen sivu Y
-  h: number; // korkeus maasta; tasakatolla katon reunaan ilman kaidetta
+  h: number; // korkeus maasta; harjalle tai pulpetin yläräystäälle, tasakatolla ilman kaidetta
   cpiMax: number;
   cpiMin: number;
   cscd: number;
   area: number; // tarkasteltavan osan kuormitusala m²
-  roof: boolean; // tasakaton vyöhykkeet mukaan
-  hp: number; // kaiteen korkeus
+  roofType: RoofType;
+  hp: number; // tasakaton kaiteen korkeus
+  slope: number; // harja- tai pulpettikaton kaltevuus [°]
+  ridge: "x" | "y"; // sivu, jonka suuntainen harja tai pulpetin räystäs on
+  hs: number; // välivyöhykkeen enimmäiskorkeus, kun h > 2b (hstrip, kuva 7.4)
 }
-export const WIND_DEFAULT: WindInput = { terrain: "II", vb: 21, co: 1, x: 20, y: 12, h: 8, cpiMax: 0.2, cpiMin: -0.3, cscd: 1, area: 10, roof: true, hp: 0 };
+export const WIND_DEFAULT: WindInput = { terrain: "II", vb: 21, co: 1, x: 20, y: 12, h: 8, cpiMax: 0.2, cpiMin: -0.3, cscd: 1, area: 10, roofType: "tasa", hp: 0, slope: 20, ridge: "x", hs: 5 };
+
+const pitched = (i: WindInput) => i.roofType === "harja" || i.roofType === "pulpetti";
+/** Alemman räystään korkeus. */
+export function eaves(i: WindInput) {
+  if (!pitched(i)) return i.h;
+  const span = i.ridge === "x" ? i.y : i.x;
+  return i.h - (i.roofType === "harja" ? span / 2 : span) * Math.tan((i.slope * Math.PI) / 180);
+}
 
 export function validateWind(i: WindInput) {
   const e = outOfRange(i, [
     ["vb", "Tuulennopeuden perusarvo", 10, 50], ["co", "Pinnanmuotokerroin", 1, 2], ["x", "Sivu X", 1, 500], ["y", "Sivu Y", 1, 500], ["h", "Korkeus h", 1, 200],
-    ["cpiMax", "Sisäpuolinen paine, suurin", 0, 0.9], ["cpiMin", "Sisäpuolinen paine, pienin", -0.9, 0], ["cscd", "Rakennekerroin", 0.7, 2], ["area", "Kuormitusala", 0.1, 10000], ["hp", "Kaiteen korkeus", 0, 10],
+    ["cpiMax", "Sisäpuolinen paine, suurin", 0, 0.9], ["cpiMin", "Sisäpuolinen paine, pienin", -0.9, 0], ["cscd", "Rakennekerroin", 0.7, 2], ["area", "Kuormitusala", 0.1, 10000],
+    ...(i.h > 2 * Math.min(i.x, i.y) ? [["hs", "Välivyöhykkeen korkeus", 1, 200] as const] : []),
+    ...(i.roofType === "tasa" ? [["hp", "Kaiteen korkeus", 0, 10] as const] : []), ...(pitched(i) ? [["slope", "Katon kaltevuus", 5, 75] as const] : []),
   ]);
-  if (!e.length && i.roof && i.h + i.hp > 200) e.push("Korkeus kaiteineen saa olla enintään 200 m.");
+  if (!e.length && i.roofType === "tasa" && i.h + i.hp > 200) e.push("Korkeus kaiteineen saa olla enintään 200 m.");
+  if (!e.length && pitched(i) && eaves(i) <= 0) e.push("Katto on korkeampi kuin rakennus. Tarkista korkeus h, kaltevuus ja harjan suunta.");
   return e;
 }
 
@@ -46,9 +61,6 @@ export function gust(z: number, t: Terrain, vb = 21, co = 1) {
   return { kr, cr, vm, Iv, qp: ((1 + 7 * Iv) * 0.5 * RHO * vm ** 2) / 1000 };
 }
 
-/** Ulkopuolinen painekerroin kuormitusalalle A, kuva 7.2. */
-export const cpeA = (c10: number, c1: number, A: number) => c1 - (c1 - c10) * clamp(Math.log10(A), 0, 1);
-
 /** Taulukko 7.1; h/d > 5 käyttää arvoa h/d = 5 (FI). [cpe,10; cpe,1] */
 export function wallCpe(zone: "A" | "B" | "C" | "D" | "E", hd: number): [number, number] {
   if (zone === "A") return [-1.2, -1.4];
@@ -59,29 +71,28 @@ export function wallCpe(zone: "A" | "B" | "C" | "D" | "E", hd: number): [number,
   return [c, c];
 }
 
-/** Taulukko 7.2, tasakatto: teräväreunainen räystäs tai kaide. Alle hp/h = 0,025 kaide jätetään huomiotta. */
-export function roofCpe(zone: "F" | "G" | "H", hph: number): [number, number] {
-  const T = { F: [[-1.8, -2.5], [-1.6, -2.2], [-1.4, -2], [-1.2, -1.8]], G: [[-1.2, -2], [-1.1, -1.8], [-0.9, -1.6], [-0.8, -1.4]], H: [[-0.7, -1.2], [-0.7, -1.2], [-0.7, -1.2], [-0.7, -1.2]] }[zone];
-  if (hph < 0.025) return T[0] as [number, number];
-  const at = (k: number) => interp(hph, [0.025, 0.05, 0.1], T.slice(1).map((r) => r[k]));
-  return [at(0), at(1)];
-}
-
 /** Korkeusvyöhykkeet kuvan 7.4 mukaan alhaalta ylös: [alareuna, yläreuna], ze = yläreuna. */
-export function strips(h: number, b: number): [number, number][] {
+export function strips(h: number, b: number, hs = 5): [number, number][] {
   if (h <= b) return [[0, h]];
   if (h <= 2 * b) return [[0, b], [b, h]];
-  const n = Math.ceil((h - 2 * b) / b - 1e-9), s = (h - 2 * b) / n;
+  const n = Math.ceil((h - 2 * b) / Math.min(hs, b) - 1e-9), s = (h - 2 * b) / n;
   return [[0, b], ...Array.from({ length: n }, (_, k) => [b + k * s, b + (k + 1) * s] as [number, number]), [h - b, h]];
 }
 
+/** Voimakerroin cf, RIL 201-1 taulukot 5.1S ja 5.2S. */
+export function forceCoef(b: number, d: number, h: number) {
+  const lambda = (interp(h, [15, 50], [2, 1.4]) * h) / b, xs = [0.1, 0.2, 0.5, 0.7, 1, 2, 5, 10, 50];
+  const rows = [[1.2, 1.2, 1.37, 1.44, 1.28, 0.99, 0.6, 0.54, 0.54], [1.29, 1.29, 1.48, 1.55, 1.38, 1.07, 0.65, 0.58, 0.58], [1.4, 1.4, 1.6, 1.68, 1.49, 1.15, 0.7, 0.63, 0.63]];
+  return { lambda, cf: interp(lambda, [1, 3, 10], rows.map((r) => interp(d / b, xs, r))) };
+}
+
+export interface RoofGroup { title: string; zones: (RoofZone & { press: number; suct: number })[] }
 export interface WindZone { id: string; width: number; c10: number; c1: number; c: number }
 export interface ZoneRow extends WindZone { ze: number; z1: number; z2: number; qp: number; press: number; suct: number }
-export interface RoofRow { id: string; size: string; c: number; press: number; suct: number }
 export interface WindDir {
   key: "x" | "y"; b: number; d: number; e: number; hd: number;
   zones: WindZone[]; strips: { z1: number; z2: number; qp: number }[]; rows: ZoneRow[];
-  corr: number; F: number; M: number; friction: boolean; dynamic: boolean; roof: RoofRow[]; roofE: number;
+  corr: number; F: number; M: number; friction: boolean; dynamic: boolean; roof: RoofGroup[]; roofQ: number; Fcf: number; Mcf: number; cf: number; lambda: number;
 }
 
 /** key = sivu, jota vastaan tuuli puhaltaa kohtisuoraan (b = tämän sivun pituus). */
@@ -90,11 +101,11 @@ function direction(i: WindInput, key: "x" | "y"): WindDir {
   const q = (z: number) => gust(z, i.terrain, i.vb, i.co).qp;
   const mk = (id: "A" | "B" | "C" | "D" | "E", width: number): WindZone => {
     const [c10, c1] = wallCpe(id, hd);
-    return { id, width, c10, c1, c: cpeA(c10, c1, i.area) };
+    return { id, width, c10, c1, c: cpeA(c10, c1, Math.min(i.area, width * i.h)) };
   };
   const a = Math.min(e / 5, d), bz = Math.min(e, d) - a;
   const zones = [mk("A", a), mk("B", bz), mk("C", d - a - bz), mk("D", b), mk("E", b)].filter((z) => z.width > 1e-9);
-  const st = strips(i.h, b).map(([z1, z2]) => ({ z1, z2, qp: q(z2) }));
+  const st = strips(i.h, b, i.hs).map(([z1, z2]) => ({ z1, z2, qp: q(z2) }));
   // Sisäpuolinen paine lasketaan korkeudella h, joka on suurin ulkopinnan ze.
   const qi = q(i.h), up = i.cpiMax * qi, un = i.cpiMin * qi;
   const net = (qp: number, c: number) => ({ press: qp * c - un, suct: qp * c - up });
@@ -106,20 +117,34 @@ function direction(i: WindInput, key: "x" | "y"): WindDir {
   let F = 0, M = 0;
   for (const s of st) { const f = i.cscd * corr * dc * s.qp * b * (s.z2 - s.z1); F += f; M += (f * (s.z1 + s.z2)) / 2; }
 
-  const roof: RoofRow[] = [];
-  const H = i.h + i.hp, re = Math.min(b, 2 * H);
-  if (i.roof) {
-    const qr = q(H), qir = Math.max(qi, qr), n = (v: number) => v.toLocaleString("fi-FI", { maximumFractionDigits: 2 });
-    const row = (id: string, size: string, c: number) => roof.push({ id, size, c, press: qr * c - i.cpiMin * qir, suct: qr * c - i.cpiMax * qir });
-    const c = (z: "F" | "G" | "H") => cpeA(...roofCpe(z, i.hp / i.h), i.area);
-    const edge = Math.min(re / 10, d);
-    row("F", `2 × ${n(re / 4)} × ${n(edge)}`, c("F"));
-    row("G", `${n(b - re / 2)} × ${n(edge)}`, c("G"));
-    if (d > re / 10) row("H", `${n(b)} × ${n(Math.min(re / 2, d) - re / 10)}`, c("H"));
-    if (d > re / 2) { row("I", `${n(b)} × ${n(d - re / 2)}`, -0.2); row("I", `${n(b)} × ${n(d - re / 2)}`, 0.2); }
+  // Katto. Vyöhykemitta e lasketaan katon korkeudesta h, nopeuspaine tasakatolla kaiteen yläreunasta (kuva 7.6).
+  const across = key === i.ridge, roofQ = q(i.h + (i.roofType === "tasa" ? i.hp : 0));
+  const kinds: [RoofCase, string][] = i.roofType === "tasa" ? [["tasa", "Tasakatto"]]
+    : i.roofType === "harja" ? (across ? [["harja0", "Harjakatto, tuuli harjaa vastaan"]] : [["harja90", "Harjakatto, tuuli harjan suuntaan"]])
+    : i.roofType === "pulpetti" ? (across ? [["pulpetti0", "Pulpettikatto, tuuli alaräystään puolelta"], ["pulpetti180", "Pulpettikatto, tuuli yläräystään puolelta"]] : [["pulpetti90", "Pulpettikatto, tuuli räystään suuntaan"]]) : [];
+  const roof: RoofGroup[] = kinds.map(([kind, title]) => ({
+    title,
+    zones: roofZones(kind, b, d, e, i.slope, i.area, i.hp / i.h).map((z) => ({ ...z, press: roofQ * ((z.pos ?? z.neg)! - i.cpiMin), suct: roofQ * ((z.neg ?? z.pos)! - i.cpiMax) })),
+  }));
+  // Pulpetti, tuuli yläräystään puolelta: suojan puolella räystään yläpuolinen osa on kattoa, jonka imu voi ylittää seinän E imun.
+  if (i.roofType === "pulpetti" && across) {
+    const z = roofZones("pulpetti180", b, d, e, i.slope, 10), he = eaves(i);
+    const A = (r: RoofZone) => r.rects.reduce((t, x) => t + x[2] * x[3], 0), avg = z.reduce((t, r) => t + r.neg! * A(r), 0) / z.reduce((t, r) => t + A(r), 0);
+    const f = i.cscd * corr * Math.max(0, wallCpe("E", hd)[0] - avg) * roofQ * b * (i.h - he);
+    F += f; M += (f * (i.h + he)) / 2;
   }
+
+  // Voimakertoimella (RIL 201-1, 5.3.1S): h ≤ b paine qp(h), muuten qp(z) integroidaan korkeuden yli (5.4S).
+  const { cf, lambda } = forceCoef(b, d, i.h);
+  let Q = q(i.h) * i.h, S = (Q * i.h) / 2;
+  if (i.h > b) {
+    Q = S = 0;
+    const n = 500, dz = i.h / n;
+    for (let k = 0; k < n; k++) { const z = (k + 0.5) * dz, x = q(z) * dz; Q += x; S += x * z; }
+  }
+  const Fcf = i.cscd * cf * b * Q, Mcf = i.cscd * cf * b * S;
   return {
-    key, b, d, e, hd, zones, strips: st, rows, corr, F, M, roof, roofE: re,
+    key, b, d, e, hd, zones, strips: st, rows, corr, F, M, roof, roofQ, Fcf, Mcf, cf, lambda,
     friction: 2 * d * i.h + b * d > 4 * 2 * b * i.h, // 5.3(4)
     dynamic: i.h >= 15 && !(i.h < 100 && i.h < 4 * d), // 6.2(1)
   };
@@ -133,7 +158,8 @@ export function wind(i: WindInput) {
   const warnings: string[] = [];
   if (i.cscd === 1 && dirs.some((d) => d.dynamic)) warnings.push("Rakennuksen korkeus on vähintään 15 m ja yli nelinkertainen syvyyteen nähden tai vähintään 100 m. Laske rakennekerroin cscd tarkemmin (EN 1991-1-4, 6.3).");
   else if (i.cscd === 1 && i.h >= 15) warnings.push("Arvo cscd = 1 edellyttää kehärakennusta, jossa on jäykistäviä seiniä (EN 1991-1-4, 6.2(1)). Muuten laske rakennekerroin.");
-  if (dirs.some((d) => d.friction)) warnings.push("Tuulen suuntaisten pintojen ala on yli nelinkertainen kohtisuoriin pintoihin nähden. Lisää kitkavoima kokonaisvoimaan (EN 1991-1-4, 5.3(4) ja 7.5). Laskuri ei laske sitä.");
+  if (dirs.some((d) => d.friction)) warnings.push("Tuulen suuntaisten pintojen ala on yli nelinkertainen kohtisuoriin pintoihin nähden. Pintapaineista laskettuun kokonaisvoimaan on lisättävä kitkavoima (EN 1991-1-4, 5.3(4) ja 7.5). Voimakerroin cf sisältää kitkan.");
+  if (dirs.some((d) => d.lambda > 10)) warnings.push("Rakennuksen hoikkuus λ on yli 10. Voimakertoimen cf taulukko ei koske niin hoikkaa rakennusta.");
   return {
     errors, warnings,
     values: { g, dirs, maxPress: all.reduce((a, r) => (r.press > a.press ? r : a)), maxSuct: all.reduce((a, r) => (r.suct < a.suct ? r : a)) },

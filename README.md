@@ -131,10 +131,11 @@ Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus,
 | Omapaino | EN 1991-1-1 liite A ja tuotetiedot (`lib/kuormat/materials.ts`, jokaisella arvolla lähde); vaihteluvälistä yläraja, kalteva katto g/cos α, rungon osuus b/k |
 | Puuskanopeuspaine | EN 1991-1-4 4.3–4.5; vb,0 = 21 m/s, ρ = 1,25 kg/m³, maastoluokassa 0 kr = 0,18 (FI) |
 | Seinien paineet | 7.2.2, taulukko 7.1, vyöhykkeet A–E kuvasta 7.5, cpe alan mukaan kuvasta 7.2; h/d > 5 kuten 5 ja ze kaikilla seinillä kuten tuulen puolella (FI) |
-| Korkeusvyöhykkeet | 7.2.2(1), kuva 7.4: jako leveyden b mukaan, paine vyöhykkeen yläreunasta; välivyöhykkeiden korkeus enintään b |
+| Korkeusvyöhykkeet | 7.2.2(1), kuva 7.4: jako leveyden b mukaan, paine vyöhykkeen yläreunasta; välivyöhykkeen korkeus valittavissa, oletus 5 m |
 | Sisäpuolinen paine | 7.2.9, oletus +0,2 ja −0,3, paine korkeudella h |
-| Tasakatto | 7.2.3, taulukko 7.2, terävä räystäs tai kaide |
-| Kokonaisvoima | 5.3(3) seinien D ja E paineista, korrelaatiokerroin 7.2.2(3) |
+| Katot | taulukot 7.2 (tasakatto, kaide), 7.3 (pulpetti) ja 7.4 (harja), `lib/kuormat/roof.ts`; cpe vyöhykkeen omalle alalle, jos se on kuormitusalaa pienempi |
+| Kokonaisvoima | 5.3(3) pinnoista D ja E, korrelaatiokerroin 7.2.2(3), sekä voimakertoimella cf (RIL 201-1, 5.3.1S, taulukot 5.1S ja 5.2S) |
+| Vertailu | RIL 201-1 (2011) taulukko 4.2S ja esimerkit 9.2S–9.4S testeinä |
 | Lumi katolla | EN 1991-1-3 5.2 ja 5.3, Ce 0,8 / 1,0 / 1,2 ja yli 50 m leveän katon korotus (FI) |
 | Korkeampi rakennus vieressä | 5.3.6, μ2 = μs + μw, γ = 2 kN/m³; ls 2–6 m ja μw:n yläraja 0,8–2,5 alemman katon alasta (FI) |
 | Kaide ja muu este | 6.2, μ2 = γh/sk rajoilla 0,8–2,0; ls 2–6 m (FI) |
@@ -143,7 +144,7 @@ Kansalliset valinnat: ympäristöministeriön ohje Rakenteiden lujuus ja vakaus,
 | Toisen puolen tasaava paine | lepo- tai aktiivipaine, vaakasuora maanpinta; vähennetään, mitoitusarvoissa edullisena kertoimella 0,9 |
 | Mitoitusarvot | 6.10a ja 6.10b (FI) |
 
-Rajaus: ei kaltevien kattojen tuulta, kitkavoimaa, kaarikattoja, passiivipainetta eikä piste- tai viivakuormia maanpinnalla. sk luetaan kartasta käsin.
+Rajaus: ei aumakattojen tuulta, erillistä kitkavoimaa, kaarikattoja, passiivipainetta eikä piste- tai viivakuormia maanpinnalla. sk luetaan kartasta käsin.
 
 ## U-arvolaskimen laskentaperusteet
 
