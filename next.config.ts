@@ -8,8 +8,11 @@ const config: NextConfig = {
     { source: "/rakennelaskuri/:polku*", destination: "/rakennelaskin/:polku*", permanent: false },
   ],
   // Latauslaskin on oma Vercel-projektinsa (finarska/latauslaskin). Sivu hakee hintansa juuripoluista, joten myös ne ohjataan.
-  rewrites: async () =>
-    ["/latauslaskin", "/hinnat", "/hinnat-vara", "/api/kuukaudet", "/api/laturi"].map((p) => ({ source: p, destination: `https://latauslaskin.vercel.app${p}` })),
+  // Jäykistyslaskin on samoin oma projektinsa (finarska/stabiliteetti), yksi HTML-tiedosto.
+  rewrites: async () => [
+    ...["/latauslaskin", "/hinnat", "/hinnat-vara", "/api/kuukaudet", "/api/laturi"].map((p) => ({ source: p, destination: `https://latauslaskin.vercel.app${p}` })),
+    { source: "/stabiliteetti", destination: "https://stabiliteetti.vercel.app/" },
+  ],
 };
 
 export default config;

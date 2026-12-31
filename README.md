@@ -14,6 +14,7 @@ Sivusto on osoitteessa eraste.fi. Uusi alisivu: lisää kansio `app/<nimi>/` ja 
 - `/rakennelaskin/putkiuloke` teräsputkiuloke (`lib/putkiuloke`, `app/rakennelaskin/putkiuloke`; teräksen yhteiset osat `lib/teras`)
 - `/kuormalaskin` kuormalaskurien luettelo: `/omapaino`, `/tuuli`, `/lumi` ja `/maanpaine` (`lib/kuormat`, `app/kuormalaskin`); vanha `/rakennelaskin/kuormat` ohjautuu tänne
 - `/u-arvolaskin` U-arvolaskurien luettelo: `/seina`, `/alapohja` ja `/ylapohja` (`lib/uarvo`, `app/u-arvolaskin`); valmiit rakenteet `types.ts`, aineet `materials.ts`
+- `/stabiliteetti` kerrostalon jäykistyslaskin, oma projektinsa `finarska/stabiliteetti`; `next.config.ts` ohjaa sivun sinne
 - `/latauslaskin` sähköauton latauslaskin, oma projektinsa `finarska/latauslaskin`; `next.config.ts` ohjaa sivun ja sen hintahaut sinne
 
 ```
