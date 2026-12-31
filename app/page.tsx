@@ -6,7 +6,10 @@ export default function Home() {
   return (
     <div className={s.runko}>
       <main className={s.sivu}>
-        <h1><img src="/icon.svg" alt="" width="64" height="64" />eraste.fi</h1>
+        <h1>
+          <span className="sr">Eraste</span>
+          <span aria-hidden="true"><Elogo />raste</span>
+        </h1>
         <nav className={s.laskurit} aria-label="Laskurit">
           <Link className={s.kortti} href="/rakennelaskin">
             <Palkki />
@@ -38,6 +41,16 @@ export default function Home() {
       </main>
       <footer className={s.alatunniste}>© eraste.fi</footer>
     </div>
+  );
+}
+
+// Sama E kuin kuvakkeessa app/icon.svg, ilman taustaa: otsikon ensimmäinen kirjain.
+function Elogo() {
+  return (
+    <svg viewBox="256 230 512 564">
+      <path d="M281 230H743a25 25 0 0 1 25 25V307a25 25 0 0 1-25 25H358V691H743a25 25 0 0 1 25 25V768a25 25 0 0 1-25 25H281a25 25 0 0 1-25-25V255a25 25 0 0 1 25-25Z" fill="#fff" />
+      <rect x="410" y="461" width="307" height="102" rx="25" fill="#00ecfd" />
+    </svg>
   );
 }
 
