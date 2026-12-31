@@ -75,7 +75,9 @@ export function withPlate(i: CantileverInput, p: Plate, turned: boolean): Cantil
 /** Pienin sarjan levy, johon profiili mahtuu hitsinsä kanssa; muuten suurin. */
 export function firstPlate(i: CantileverInput, strong: boolean): Plate {
   const T = tubeOf(i), set = CAST_PLATES.filter((p) => p.strong === strong);
-  return set.find((p) => !T || (p.L >= T.h + 40 && p.B >= T.b + 40)) ?? set[set.length - 1];
+  const p = set.find((p) => !T || (p.L >= T.h + 40 && p.B >= T.b + 40)) ?? set[set.length - 1];
+  // Samankokoisista syvin, joka mahtuu betoniin.
+  return set.filter((q) => q.B === p.B && q.L === p.L && q.hef + studOf(q).th + 20 <= i.hc).pop() ?? p;
 }
 const fi = (x: number, n = 0) => x.toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 
