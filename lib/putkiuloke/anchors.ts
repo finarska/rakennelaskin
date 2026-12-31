@@ -1,11 +1,13 @@
 /**
- * Pohjalevyn jälkiasennettujen ankkurien mitoitus, SFS-EN 1992-4:2018 (luvut 6 ja 7.2).
- * Kaksi riviä, kaksi ankkuria rivissä. Yksiköt: N, mm, MPa. Tuotekohtaiset arvot annetaan lähtötietoina.
+ * Pohjalevyn ankkurien mitoitus, SFS-EN 1992-4:2018 (luvut 6 ja 7.2): jälkiasennetut ankkurit ja betoniin
+ * valetun kiinnityslevyn kannalliset tapit. Kaksi riviä, kaksi ankkuria rivissä. Yksiköt: N, mm, MPa.
+ * Jälkiasennettujen ankkurien tuotekohtaiset arvot annetaan lähtötietoina.
  */
 import { ES } from "../seina/materials";
 
 export interface AnchorInput {
   anchor: "mek" | "kem"; // mekaaninen tai kemiallinen
+  cast?: boolean; // betoniin valettu kannallinen tappi (k1 = 8,9 / 12,7)
   da: number; hef: number;
   NRks: number; VRks: number; // teräksen ominaiskestävyydet [kN/ankkuri]
   NRkp: number; // ulosveto [kN/ankkuri], mekaaninen
@@ -15,6 +17,22 @@ export interface AnchorInput {
   cracked: boolean;
   denseRebar: boolean; // raudoitusväli alle 150 mm → pintakerroksen lohkeilukerroin
   ccrSp: number; hmin: number; cmin: number; smin: number;
+}
+
+/** Kannalliset tapit EN ISO 13918 SD: kannan halkaisija ja paksuus [mm]. */
+export const STUDS: Record<number, { dh: number; k: number }> = {
+  10: { dh: 19, k: 7 }, 13: { dh: 25, k: 8 }, 16: { dh: 32, k: 8 }, 19: { dh: 32, k: 10 }, 22: { dh: 35, k: 10 },
+};
+const STUD_FU = 450, STUD_FY = 350; // S235J2+C450
+
+/** Tapin ominaisarvot mitoista: 7.2.1.3, 7.2.1.5 (k2 = 7,5 / 10,5), 7.2.2.3 (k6 = 0,6) ja taulukko 4.1. */
+export function studValues(d: number, hef: number, cracked: boolean, fck: number) {
+  const A = (Math.PI * d * d) / 4, Ah = (Math.PI / 4) * (STUDS[d].dh ** 2 - d * d);
+  return {
+    cast: true, anchor: "mek" as const, da: d, hef, As: A,
+    NRks: (A * STUD_FU) / 1e3, VRks: (0.6 * A * STUD_FU) / 1e3, NRkp: ((cracked ? 7.5 : 10.5) * Ah * fck) / 1e3,
+    k8: hef < 60 ? 1 : 2, gInst: 1, gMsN: Math.max(1.4, (1.2 * STUD_FU) / STUD_FY), gMsV: Math.max(1.25, STUD_FU / STUD_FY),
+  };
 }
 
 export interface AnchorGeometry {
@@ -35,32 +53,23 @@ export interface PlateForces { Ttop: number; Tbot: number; sigma: number; x: num
  */
 export function plateForces(N: number, M: number, p: { hb: number; bb: number; s1: number; As: number; Ec: number }): PlateForces {
   if (M < 0) { const r = plateForces(N, -M, p); return { ...r, Ttop: r.Tbot, Tbot: r.Ttop }; }
-  const H = p.hb / 2, EA = 2 * p.As * ES;
-  // ε(y) = e + k·y, y levyn keskeltä ylös
-  const at = (e: number, k: number) => {
-    const T1 = EA * Math.max(0, e + (k * p.s1) / 2), T2 = EA * Math.max(0, e - (k * p.s1) / 2);
-    let C = 0, Mc = 0, x = 0;
-    const lo = e - k * H, hi = e + k * H;
-    if (lo < 0) {
-      x = hi <= 0 ? 2 * H : -lo / k;
-      const a = -lo, b = hi <= 0 ? -hi : 0; // puristusjännitys ala- ja yläpäässä / Ec
-      C = p.Ec * p.bb * x * (a + b) / 2;
-      const arm = (x * (a + 2 * b)) / (3 * (a + b)); // alareunasta
-      Mc = C * (H - arm);
-    }
-    return { N: T1 + T2 - C, M: ((T1 - T2) * p.s1) / 2 + Mc, T1, T2, sigma: p.Ec * Math.max(0, -lo), x };
+  const H = p.hb / 2, EA = 2 * p.As * ES, B = p.Ec * p.bb;
+  // Yksikkökaarevuudella, puristusvyöhykkeen korkeus x alareunasta: ε(y) = y − (x − H), y levyn keskeltä ylös.
+  const at = (x: number) => {
+    const T1 = EA * Math.max(0, p.s1 / 2 - x + H), T2 = EA * Math.max(0, -p.s1 / 2 - x + H), C = (B * x * x) / 2;
+    return { N: T1 + T2 - C, M: ((T1 - T2) * p.s1) / 2 + C * (H - x / 3), T1, T2 };
   };
-  const solveE = (k: number) => {
-    const span = k * H + (Math.abs(N) + 1) / Math.min(EA, p.Ec * p.bb * H) + 1e-12;
-    let a = -span, b = span;
-    for (let j = 0; j < 60; j++) { const m = (a + b) / 2; if (at(m, k).N < N) a = m; else b = m; }
-    return at((a + b) / 2, k);
-  };
-  let k1 = 0, k2 = 1e-9;
-  while (solveE(k2).M < M && k2 < 1) k2 *= 4;
-  for (let j = 0; j < 50; j++) { const m = (k1 + k2) / 2; if (solveE(m).M < M) k1 = m; else k2 = m; }
-  const r = solveE(k2);
-  return { Ttop: r.T1, Tbot: r.T2, sigma: r.sigma, x: r.x };
+  const g = (x: number) => { const r = at(x); return r.N * M - N * r.M; };
+  if (g(0) <= 0) { // koko levy irti betonista
+    if (N <= 0) return { Ttop: 0, Tbot: 0, sigma: 0, x: 0 };
+    return { Ttop: N / 2 + M / p.s1, Tbot: N / 2 - M / p.s1, sigma: 0, x: 0 };
+  }
+  if (g(2 * H) >= 0) // koko levy puristettu
+    return { Ttop: 0, Tbot: 0, sigma: -N / (p.hb * p.bb) + (6 * M) / (p.bb * p.hb ** 2), x: 2 * H };
+  let a = 0, b = 2 * H;
+  for (let j = 0; j < 45; j++) { const m = (a + b) / 2; if (g(m) > 0) a = m; else b = m; }
+  const x = (a + b) / 2, r = at(x), k = Math.abs(M) > 0 ? M / r.M : N / r.N;
+  return { Ttop: k * r.T1, Tbot: k * r.T2, sigma: k * p.Ec * x, x };
 }
 
 /** Murtokartion kestävyys vedossa ilman osavarmuuslukua, 7.2.1.4 (myös halkaisu 7.2.1.7 omalla reunaetäisyydellään). */
@@ -77,7 +86,7 @@ export function cone(N0: number, ccr: number, rows: { top: number; bot: number }
   return { R: N0 * area * psiS * psiRe * psiEc, area, psiS, psiRe, psiEc };
 }
 
-export const coneBasic = (a: AnchorInput, fck: number) => (a.cracked ? 7.7 : 11) * Math.sqrt(fck) * a.hef ** 1.5;
+export const coneBasic = (a: AnchorInput, fck: number) => (a.cast ? (a.cracked ? 8.9 : 12.7) : a.cracked ? 7.7 : 11) * Math.sqrt(fck) * a.hef ** 1.5;
 
 /** Yhdistetty ulosveto ja murtokartio, 7.2.1.6 (kemiallinen ankkuri). alphaSus = pitkäaikaisen kuorman osuus. */
 export function bondResistance(rows: { top: number; bot: number }, alphaSus: number, a: AnchorInput, g: AnchorGeometry) {
@@ -94,7 +103,10 @@ export function bondResistance(rows: { top: number; bot: number }, alphaSus: num
 }
 
 /** Betonin reunan murtuminen reunaa kohti leikattaessa, 7.2.2.5. Koko leikkaus reunaa lähimmälle riville. */
-export function edgeResistance(c1: number, a: AnchorInput, g: AnchorGeometry) {
+export function edgeResistance(edge: number, a: AnchorInput, g: AnchorGeometry) {
+  // Kapea ja ohut rakenneosa: c1 korvataan arvolla c1' (7.2.2.5, kaava 7.49), muuten tulos on tarpeettoman varovainen.
+  const narrow = g.cSide < 1.5 * edge && g.h < 1.5 * edge;
+  const c1 = narrow ? Math.min(edge, Math.max(g.cSide / 1.5, g.h / 1.5, g.s2 / 3)) : edge;
   const lf = Math.min(a.hef, 12 * a.da);
   const al = 0.1 * Math.sqrt(lf / c1), be = 0.1 * (a.da / c1) ** 0.2;
   const V0 = (a.cracked ? 1.7 : 2.4) * a.da ** al * lf ** be * Math.sqrt(g.fck) * c1 ** 1.5;

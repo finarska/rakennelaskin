@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { AS, anchorModes, bondResistance, cone, coneBasic, edgeResistance, plateForces } from "./anchors";
-import { DEFAULT_INPUT, actions, anchorGeometry, deflection, design, selfWeight, slsDeflection, tubeOf, validate, wallBearing, weldStrength, type CantileverInput } from "./design";
+import { AS, anchorModes, bondResistance, cone, coneBasic, edgeResistance, plateForces, studValues } from "./anchors";
+import { DEFAULT_INPUT, actions, anchorGeometry, deflection, design, selfWeight, slsDeflection, criticalMoment, tubeOf, weldDistance, weldLines, validate, wallBearing, weldStrength, type CantileverInput } from "./design";
+import { profilesOf } from "../teras/profiles";
+import { search } from "./search";
 
 const inp = (p: Partial<CantileverInput>): CantileverInput => ({ ...DEFAULT_INPUT, ...p });
 const row = { name: "", type: "G" as const, F: 0, H: 0 };
@@ -147,5 +149,87 @@ describe("koko laskelma", () => {
     expect(validate(inp({ d: 230 })).join()).toContain("osuu pohjalevyyn");
     expect(validate(inp({ tube: "olematon" }))).toHaveLength(1);
     expect(validate(inp({ L: NaN })).length).toBeGreaterThan(0);
+  });
+});
+
+describe("I-profiili ja kiinnityslevy", () => {
+  const hea = inp({ series: "HEA", tube: "HEA 100", hb: 220, s1: 160, loads: [{ ...row, F: 5 }] });
+  it("hitsiviivat: I-profiilin laipat ja uuma, putken kehä", () => {
+    const T = tubeOf(hea)!, g = weldLines(T); // 96 × 100 × 5 × 8, r = 12
+    expect(g.len).toBeCloseTo(2 * 100 + 2 * 71 + 2 * 56, 6);
+    expect(g.I).toBeCloseTo((100 * 96 ** 2) / 2 + 2 * 71 * 40 ** 2 + 56 ** 3 / 6, 6);
+    const b = weldLines(tubeOf(D)!);
+    expect(b.I / 50).toBeCloseTo(100 ** 2 / 3 + 100 * 100, 6);
+  });
+  it("etäisyys hitsiin: I-profiilin laippojen välissä lähin on uuma tai laippa", () => {
+    const T = tubeOf(hea)!;
+    expect(weldDistance(T, 20, 0)).toBeCloseTo(20, 6);
+    expect(weldDistance(T, 40, 40)).toBeCloseTo(8, 6);
+    expect(weldDistance(tubeOf(D)!, 70, 70)).toBeCloseTo(Math.hypot(20, 20), 6);
+  });
+  it("kiepahdus: neliöputkella ei ole, pitkällä I-ulokkeella pienentää kestävyyttä", () => {
+    expect(criticalMoment(tubeOf(D)!, 1000)).toBe(Infinity);
+    const T = tubeOf(inp({ series: "IPE", tube: "IPE 200" }))!;
+    expect(criticalMoment(T, 2000)).toBeLessThan(criticalMoment(T, 1000));
+    const long = inp({ series: "IPE", tube: "IPE 200", L: 2000, hb: 300, s1: 240, loads: [{ ...row, F: 5 }] });
+    expect(util(long, "ltb")).toBeGreaterThan(util(long, "tubeM"));
+  });
+  it("uuman pistekuormatarkistus tulee standardista EN 1993-1-5", () => {
+    expect(design(hea).checks.find((c) => c.id === "wall")!.clause).toContain("1993-1-5");
+  });
+  it("tapin arvot käsin: ø16, C25/30, halkeillut", () => {
+    const v = studValues(16, 125, true, 25);
+    expect(v.NRks).toBeCloseTo((Math.PI * 64 * 450) / 1e3, 6); expect(v.VRks).toBeCloseTo(0.6 * v.NRks, 6);
+    expect(v.NRkp).toBeCloseTo((7.5 * (Math.PI / 4) * (32 ** 2 - 16 ** 2) * 25) / 1e3, 6);
+    expect(v.gMsN).toBeCloseTo(1.543, 3); expect(v.gMsV).toBeCloseTo(1.286, 3);
+    expect(coneBasic({ ...D, ...v }, 25)).toBeCloseTo(8.9 * 5 * 125 ** 1.5, 6);
+  });
+  it("kiinnityslevy on seinän pinnan tasossa: ei omapainoa eikä vartta", () => {
+    const i = inp({ attach: "cast" }), A = actions(i, [1], 0);
+    expect(A.Mr).toBe(A.M); expect(selfWeight(i).V).toBeCloseTo(tubeOf(i)!.A * 260 * 78.5e-6, 6);
+    expect(design(i).checks.some((c) => c.title.startsWith("Tapin"))).toBe(true);
+    expect(design(inp({ attach: "cast", hefS: 175 })).checks.find((c) => c.id === "geo")!.ok).toBe(false);
+  });
+  it("kapea ja ohut rakenneosa: reunaetäisyys korvataan arvolla c1'", () => {
+    const g = { ...geo, cSide: 300 };
+    expect(edgeResistance(1000, D, g).R).toBeCloseTo(edgeResistance(200, D, g).R, 6);
+  });
+});
+
+describe("pienimmän ratkaisun haku", () => {
+  const load = (F: number, p: Partial<CantileverInput> = {}) => inp({ ...p, loads: [{ ...row, F }] });
+  it("löydetty ratkaisu kestää koko laskelman, ja akselin paikka seinässä säilyy", () => {
+    for (const [i, family] of [[load(5), "all"], [load(10), "tube"], [load(12), "I"], [load(40, { cTop: 1000, cBot: 1000 }), "all"]] as const) {
+      const r = search(i, { family, fixing: "auto" }), n = r.found!;
+      expect(design(n).ok).toBe(true); expect(design(n).values!.mass).toBeCloseTo(r.mass, 9);
+      expect(n.cTop + n.s1 / 2).toBeCloseTo(i.cTop + i.s1 / 2, 9); expect(n.cBot + n.s1 / 2).toBeCloseTo(i.cBot + i.s1 / 2, 9);
+      expect(n.loads).toEqual(i.loads);
+    }
+  });
+  it("mikään kevyempi profiili ei kestä samalla kiinnityksellä", () => {
+    const n = search(load(10), { family: "same", fixing: "auto" }).found!, m = tubeOf(n)!.mass;
+    for (const p of profilesOf("SHS").filter((x) => x.mass < m && x.tw >= 3)) for (const aw of [3, 4, 5])
+      if (aw <= p.tw) expect(design({ ...n, tube: p.name, aw }).ok, p.name).toBe(false);
+  });
+  it("ohuempi levy tai pienempi hitsi ei riitä, kun ne eivät ole alarajalla", () => {
+    const n = search(load(40, { cTop: 1000, cBot: 1000 }), { family: "all", fixing: "auto" }).found!;
+    expect(n.tb).toBeGreaterThan(10); expect(design({ ...n, tb: n.tb - 5 }).ok).toBe(false);
+  });
+  it("kiinnitys vaihtuu kiinnityslevyksi vasta, kun ankkurit eivät riitä", () => {
+    expect(search(load(5), { family: "all", fixing: "auto" }).switched).toBe(false);
+    const r = search(load(12), { family: "all", fixing: "auto" });
+    expect(r.switched).toBe(true); expect(r.found!.attach).toBe("cast");
+    expect(search(load(12), { family: "all", fixing: "bolt" }).found).toBeNull();
+  });
+  it("rajaus profiilisarjaan pätee", () => {
+    expect(["IPE", "HEA", "HEB", "HEM"]).toContain(search(load(5), { family: "I", fixing: "auto" }).found!.series);
+    expect(["SHS", "RHS"]).toContain(search(load(5), { family: "tube", fixing: "auto" }).found!.series);
+  });
+  it("kun ratkaisua ei ole, kerrotaan kestävä osuus ja tarvittava reunaetäisyys", () => {
+    const r = search(load(60), { family: "all", fixing: "auto" });
+    expect(r.found).toBeNull(); expect(r.reason).toBe("fixing"); expect(r.share).toBeGreaterThan(0.1); expect(r.share).toBeLessThan(1);
+    expect(search(load(60 * r.share), { family: "all", fixing: "auto" }).found).not.toBeNull();
+    const c = r.edgeNeeded!;
+    expect(search(load(60, { cTop: c.up - 70, cBot: c.down - 70, cSide: c.side - 70 }), { family: "all", fixing: "auto" }).found).not.toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { STUDS } from "@/lib/putkiuloke/anchors";
 import { tubeOf, type CantileverInput, type CantileverResult } from "@/lib/putkiuloke/design";
 
 const f = (x: number) => x.toLocaleString("fi-FI", { maximumFractionDigits: 1 });
@@ -7,7 +8,7 @@ const f = (x: number) => x.toLocaleString("fi-FI", { maximumFractionDigits: 1 })
 export function Sub({ children }: { children: string }) {
   const out: ReactNode[] = [];
   let last = 0;
-  for (const m of children.matchAll(/(?<![\wåäö])(?:([FMNV])(w?,?(?:Ed|Rd))|(f)(cd|y)|(σ)(c))(?![\wåäö])/g)) {
+  for (const m of children.matchAll(/(?<![\wåäö])(?:([FMNV])([wb]?,?(?:Ed|Rd))|(f)(cd|y)|(σ)(c))(?![\wåäö])/g)) {
     const a = m[1] ?? m[3] ?? m[5], b = m[2] ?? m[4] ?? m[6];
     out.push(children.slice(last, m.index), a, <sub key={m.index}>{b}</sub>);
     last = m.index + m[0].length;
@@ -18,9 +19,9 @@ export function Sub({ children }: { children: string }) {
 
 const kN = (x: number) => Math.abs(x).toLocaleString("fi-FI", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** Pystyleikkaus mittakaavassa: seinä, pohjalevy, putki ja kuormanuolet. y kasvaa alaspäin, nolla putken akselilla. */
+/** Pystyleikkaus mittakaavassa: seinä, levy, profiili ja kuormanuolet. y kasvaa alaspäin, nolla putken akselilla. */
 export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<CantileverResult["values"]> }) {
-  const T = tubeOf(i)!, h = T.h;
+  const T = tubeOf(i)!, h = T.h, cast = i.attach === "cast", out0 = cast ? 0 : i.tb;
   // Kaukaisia betonireunoja ei piirretä mittakaavassa: seinä katkaistaan kuvan reunaan.
   const cap = 160, wt = -i.s1 / 2 - Math.min(i.cTop, cap), wb = i.s1 / 2 + Math.min(i.cBot, cap);
   const k = Math.max((i.hc + i.L) / 420, (wb - wt) / 330), fs = 13 * k, tick = 5 * k;
@@ -55,10 +56,12 @@ export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<Cantilev
       <svg viewBox={`${x0} ${y0} ${x1 - x0} ${yd + 26 * k - y0}`} style={{ maxHeight: 460 }} role="img" className="uloke"
         aria-label={`Putkiuloke sivulta: seinä ${f(i.hc)} mm, uloke ${f(i.L)} mm, kuorma ${kN(v.Fk)} kN ${up ? "ylöspäin" : "alaspäin"} ${f(xF)} mm päässä seinästä`}>
         <rect className="conc" x={-i.hc} y={wt} width={i.hc} height={wb - wt} style={{ strokeWidth: k }} />
-        <rect className="steel" x={i.tb} y={-h / 2} width={i.L - i.tb} height={h} style={{ strokeWidth: k }} />
-        <path className="limit" d={`M${i.tb} ${-h / 2 + T.tw}H${i.L}M${i.tb} ${h / 2 - T.tw}H${i.L}`} style={{ strokeWidth: k }} />
-        <rect className="plate" x={0} y={-i.hb / 2} width={i.tb} height={i.hb} />
-        {[-i.s1 / 2, i.s1 / 2].map((y) => <path key={y} className="bolt" d={`M${-i.hef} ${y}H${i.tb + i.da}`} style={{ strokeWidth: i.da }} />)}
+        <rect className="steel" x={out0} y={-h / 2} width={i.L - out0} height={h} style={{ strokeWidth: k }} />
+        <path className={T.kind === "I" ? "flange" : "limit"} d={`M${out0} ${-h / 2 + T.tf}H${i.L}M${out0} ${h / 2 - T.tf}H${i.L}`} style={{ strokeWidth: k }} />
+        <rect className="plate" x={cast ? -i.tb : 0} y={-i.hb / 2} width={i.tb} height={i.hb} />
+        {[-i.s1 / 2, i.s1 / 2].map((y) => cast
+          ? <path key={y} className="bolt-fill" d={`M${-i.tb} ${y - i.ds / 2}H${-i.hefS}v${-(STUDS[i.ds].dh - i.ds) / 2}h${-STUDS[i.ds].k}v${STUDS[i.ds].dh}h${STUDS[i.ds].k}v${-(STUDS[i.ds].dh - i.ds) / 2}H${-i.tb}Z`} />
+          : <path key={y} className="bolt" d={`M${-i.hef} ${y}H${i.tb + i.da}`} style={{ strokeWidth: i.da }} />)}
         {v.A.F !== 0 && <>
           <path className="load" d={`M${xF} ${tail}V${tip + s * 9 * k}`} style={{ strokeWidth: 3.5 * k }} />
           <path className="load-head" d={head(xF, tip, 0, -s)} />
@@ -73,7 +76,7 @@ export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<Cantilev
         {hd(-i.hc, 0)}{hd(0, xF)}{i.d > 0 && hd(xF, i.L)}
         {vd(wt, -i.s1 / 2, f(i.cTop))}{vd(-i.s1 / 2, i.s1 / 2, f(i.s1))}{vd(i.s1 / 2, wb, f(i.cBot))}
       </svg>
-      <p className="hint">F<sub>k</sub> on ominaiskuormien summa ja F<sub>d</sub> mitoituskuorma suurimman momentin yhdistelmässä. Kuorma annetaan kohdassa Kuorma putken päässä. Betonin reunat piirretään enintään 160 mm päähän ankkureista.</p>
+      <p className="hint">F<sub>k</sub> on ominaiskuormien summa ja F<sub>d</sub> mitoituskuorma suurimman momentin yhdistelmässä. Kuorma annetaan kohdassa Kuorma ulokkeen päässä. Betonin reunat piirretään enintään 160 mm päähän ankkureista.</p>
     </figure>
   );
 }
