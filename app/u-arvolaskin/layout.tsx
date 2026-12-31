@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Kehys from "../Kehys";
 
 export const metadata: Metadata = {
   title: { default: "U-arvolaskin", template: "%s – U-arvolaskin" },
@@ -7,10 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function UArvolaskinLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <header className="top"><Link href="/">eraste.fi</Link> / <Link href="/u-arvolaskin">U-arvolaskin</Link></header>
-      {children}
-    </>
-  );
+  return <Kehys nimi="U-arvolaskin" polku="/u-arvolaskin">{children}</Kehys>;
 }
