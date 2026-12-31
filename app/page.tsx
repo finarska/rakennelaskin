@@ -4,32 +4,35 @@ import s from "./page.module.css";
 // Uusi alisivu: lisää kansio app/<nimi>/ ja sille linkki tähän.
 export default function Home() {
   return (
-    <main className={s.sivu}>
-      <h1>eraste.fi</h1>
-      <nav className={s.laskurit} aria-label="Laskurit">
-        <Link className={s.kortti} href="/rakennelaskin">
-          <Palkki />
-          <strong>Rakennelaskin</strong>
-          <span>Teräsbetoniseinän, -pilarin ja -palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
-        </Link>
-        <Link className={s.kortti} href="/kuormalaskin">
-          <Kuormat />
-          <strong>Kuormalaskin</strong>
-          <span>Omapaino, tuulikuorma, lumikuorma kinostumineen ja maanpaine eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
-        </Link>
-        <Link className={s.kortti} href="/u-arvolaskin">
-          <Seinakerrokset />
-          <strong>U-arvolaskin</strong>
-          <span>Betoni- ja puurunkoseinien, alapohjien ja yläpohjien U‑arvot eri eristeillä sekä vertailu määräysten arvoihin.</span>
-        </Link>
-        {/* Oma projektinsa, ohjaus tiedostossa next.config.ts. Siksi <a> eikä <Link>. */}
-        <a className={`${s.kortti} ${s.lataus}`} href="/latauslaskin">
-          <Tuntihinnat />
-          <strong>Latauslaskin</strong>
-          <span>Sähköauton halvimmat lataustunnit pörssisähköllä ja vuosikulujen vertailu polttomoottoriautoon.</span>
-        </a>
-      </nav>
-    </main>
+    <div className={s.runko}>
+      <main className={s.sivu}>
+        <h1><img src="/icon.svg" alt="" width="64" height="64" />eraste.fi</h1>
+        <nav className={s.laskurit} aria-label="Laskurit">
+          <Link className={s.kortti} href="/rakennelaskin">
+            <Palkki />
+            <strong>Rakennelaskin</strong>
+            <span>Teräsbetoniseinän, -pilarin ja -palkin mitoitus eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
+          </Link>
+          <Link className={s.kortti} href="/kuormalaskin">
+            <Kuormat />
+            <strong>Kuormalaskin</strong>
+            <span>Omapaino, tuulikuorma, lumikuorma kinostumineen ja maanpaine eurokoodien ja Suomen kansallisten liitteiden mukaan.</span>
+          </Link>
+          <Link className={s.kortti} href="/u-arvolaskin">
+            <Seinakerrokset />
+            <strong>U-arvolaskin</strong>
+            <span>Betoni- ja puurunkoseinien, alapohjien ja yläpohjien U‑arvot eri eristeillä sekä vertailu määräysten arvoihin.</span>
+          </Link>
+          {/* Oma projektinsa, ohjaus tiedostossa next.config.ts. Siksi <a> eikä <Link>. */}
+          <a className={`${s.kortti} ${s.lataus}`} href="/latauslaskin">
+            <Tuntihinnat />
+            <strong>Latauslaskin</strong>
+            <span>Sähköauton halvimmat lataustunnit pörssisähköllä ja vuosikulujen vertailu polttomoottoriautoon.</span>
+          </a>
+        </nav>
+      </main>
+      <footer className={s.alatunniste}>© eraste.fi</footer>
+    </div>
   );
 }
 
