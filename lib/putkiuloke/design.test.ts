@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AS, anchorModes, bondResistance, cone, coneBasic, edgeResistance, plateForces, studValues } from "./anchors";
+import { AS, anchorModes, bondResistance, cone, coneBasic, edgeResistance, plateForces, sideEdgeResistance, studValues } from "./anchors";
 import { DEFAULT_INPUT, actions, anchorGeometry, deflection, design, selfWeight, slsDeflection, criticalMoment, tubeOf, weldDistance, weldLines, validate, wallBearing, weldStrength, type CantileverInput } from "./design";
 import { profilesOf } from "../teras/profiles";
 import { search } from "./search";
@@ -231,5 +231,39 @@ describe("pienimmän ratkaisun haku", () => {
     expect(search(load(60 * r.share), { family: "all", fixing: "auto" }).found).not.toBeNull();
     const c = r.edgeNeeded!;
     expect(search(load(60, { cTop: c.up - 70, cBot: c.down - 70, cSide: c.side - 70 }), { family: "all", fixing: "auto" }).found).not.toBeNull();
+  });
+});
+
+describe("vertailu Peikko Designeriin: VEd 60 kN, MEd 12 kNm, WELDA Strong 300x300", () => {
+  // Oletukset, joita Peikon kuvasta ei näe: C25/30, halkeilematon, hef 276, betonin leveys 600 ja paksuus 400, alareuna ei vapaa.
+  const a = { ...DEFAULT_INPUT, ...studValues(25, 276, false, 25), cracked: false, ccrSp: 414 };
+  const g = { s1: 200, s2: 200, cTop: 150, cBot: 5000, cSide: 200, h: 400, fck: 25 };
+  const p = plateForces(0, 12e6, { hb: 300, bb: 300, s1: 200, As: a.As, Ec: 31000 }), m = anchorModes(p, 60e3, 1, a, g);
+  const u = Object.fromEntries([...m.tension, ...m.shear].map((x) => [x.id, x.E / x.R]));
+  it("samat murtotavat antavat saman tason", () => {
+    expect(u.steelN).toBeCloseTo(0.14, 2); // Peikko 14 %
+    expect(Math.abs(u.cone - 0.69)).toBeLessThan(0.03); // Peikko 69 %
+    expect(Math.abs(u.pry - 0.27)).toBeLessThan(0.03); // Peikko 27 %
+    expect(m.interConc).toBeLessThan(1); expect(u.edge).toBeUndefined();
+  });
+  it("Peikon yhteisvaikutus 95 % syntyy samalla kaavalla kartiosta 69 % ja reunasta 52 %", () => expect(0.69 ** 1.5 + 0.52 ** 1.5).toBeCloseTo(0.95, 2));
+  it("sivureunan murto käsin: c1 = 200, ψα,V = 2", () => {
+    const al = 0.1 * Math.sqrt(276 / 200), be = 0.1 * (25 / 200) ** 0.2;
+    const V0 = 2.4 * 25 ** al * 276 ** be * 5 * 200 ** 1.5;
+    expect(sideEdgeResistance(a, g)).toBeCloseTo(((V0 * (150 + 200 + 300) * 300) / (4.5 * 200 ** 2)) * (0.7 + (0.3 * 150) / 300) * 2, 0);
+    expect(u.side).toBeCloseTo(30e3 / (sideEdgeResistance(a, g) / 1.5), 6);
+  });
+});
+describe("kiinnityslevy kuvassa, kun ratkaisua ei löydy", () => {
+  it("haku palauttaa parhaan kokeillun levyn, josta puuttuu vain kiinnitys betoniin", () => {
+    const i = { ...DEFAULT_INPUT, loads: [{ name: "a", type: "G" as const, F: 60, H: 0 }] }, r = search(i, { family: "all", fixing: "auto" });
+    expect(r.found).toBeNull(); expect(r.tried!.attach).toBe("cast"); expect(r.tried!.loads).toEqual(i.loads);
+    const d = design(r.tried!); expect(d.errors).toEqual([]); expect(d.ok).toBe(false);
+    for (const c of d.checks.filter((c) => !c.ok)) expect(["cone", "edge", "side", "inter", "pry", "bearing"]).toContain(c.id);
+  });
+  it("Peikon kuormilla (VEd 60 kN, MEd 12 kNm) pilarin kylkeen löytyy kiinnityslevy", () => {
+    const i = { ...DEFAULT_INPUT, L: 200, d: 0, hc: 400, cTop: 180, cBot: 5000, cSide: 230, cracked: false, ccrSp: 414, loads: [{ name: "a", type: "G" as const, F: 60 / 1.35, H: 0 }] };
+    const r = search(i, { family: "all", fixing: "cast" });
+    expect(r.found).not.toBeNull(); expect(design(r.found!).ok).toBe(true);
   });
 });

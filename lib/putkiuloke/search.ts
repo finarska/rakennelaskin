@@ -22,11 +22,13 @@ export interface SearchResult {
   edgeNeeded: { up: number; down: number; side: number } | null;
   /** Osuus kuormasta, jonka paras kiinnitys kestää nykyisillä reunoilla (0–1). */
   share: number;
+  /** Paras kokeiltu kiinnityslevy, kun ratkaisua ei löydy: näytetään kuvassa, vaikka se ei kestä. */
+  tried: CantileverInput | null;
 }
 
 const PLATES = [10, 12, 15, 20, 25, 30, 35, 40, 50, 60];
 const SPACING = [80, 100, 120, 140, 160, 180, 200, 220, 250, 280, 320, 360, 400, 450, 500];
-const HEF = [50, 75, 100, 125, 150, 175, 200, 250, 300];
+const HEF = [50, 75, 100, 125, 150, 175, 200, 250, 275, 300, 350, 430];
 const ceil10 = (x: number) => Math.ceil(x / 10 - 1e-9) * 10;
 
 interface Pick { p: Profile; series: ProfileSeries; aw: number }
@@ -70,10 +72,10 @@ function fixings(i: CantileverInput, cases: Case[], first = false): Fix[] {
       const base = { ...i, s1, s2, hb, bb, cTop: up - s1 / 2, cBot: down - s1 / 2, cSide: side - s2 / 2, ds: cast ? d : i.ds };
       if (!cast) { if (ok(base)) { out.push({ i: base, hb, bb }); if (first) return out; } continue; }
       const hefs = HEF.filter((h) => { const n = { ...base, hefS: h }, m = minimums(n); return n.hc >= m.h && Math.min(n.cTop, n.cBot, n.cSide) >= m.c; });
-      // Syvin mahdollinen tappi ensin: jos se ei riitä, matalampikaan ei riitä.
-      if (!hefs.length || !ok({ ...base, hefS: hefs[hefs.length - 1] })) continue;
-      if (first) return [{ i: base, hb, bb }];
-      const hefS = hefs.find((h) => ok({ ...base, hefS: h }))!;
+      // Syvin ei ole aina paras: reunojen lähellä syvyys kasvattaa kartion vaatimaa alaa.
+      const hefS = hefs.find((h) => ok({ ...base, hefS: h }));
+      if (hefS === undefined) continue;
+      if (first) return [{ i: { ...base, hefS }, hb, bb }];
       out.push({ i: { ...base, hefS }, hb, bb });
     }
   }
@@ -117,24 +119,35 @@ const tubeHeight = (i: CantileverInput, q: Pick) => tubeOf({ ...i, series: q.ser
 
 /** Etsii kevyimmän riittävän ratkaisun. Kuormat, mitta L, lujuudet, betoni ja akselin paikka seinässä pysyvät annettuina. */
 export function search(i: CantileverInput, o: SearchOptions): SearchResult {
-  const cases = casesOf(i), all = candidates(i, o.family), none: SearchResult = { found: null, mass: 0, switched: false, reason: "profile", edgeNeeded: null, share: 0 };
+  const cases = casesOf(i), all = candidates(i, o.family), none: SearchResult = { found: null, mass: 0, switched: false, reason: "profile", edgeNeeded: null, share: 0, tried: null };
   const run = (x: CantileverInput) => {
     const picks = all.map((c) => profileFits(x, c, cases)).filter((c): c is Pick => c !== null);
     return { picks, best: picks.length ? combine(picks, fixings(x, cases), cases) : null };
   };
-  let any = false;
+  let any = false, last: Pick[] = [];
   const modes: ("bolt" | "cast")[] = o.fixing === "auto" ? ["bolt", "cast"] : [o.fixing];
   for (const attach of modes) {
     const r = run({ ...i, attach });
-    any ||= r.picks.length > 0;
-    if (r.best) return { found: r.best.i, mass: r.best.mass, switched: attach === "cast" && o.fixing === "auto", reason: null, edgeNeeded: null, share: 1 };
+    any ||= r.picks.length > 0; last = r.picks;
+    if (r.best) return { found: r.best.i, mass: r.best.mass, switched: attach === "cast" && o.fixing === "auto", reason: null, edgeNeeded: null, share: 1, tried: null };
   }
   if (!any) return none;
   // Kiinnitys ei riitä: mikä osa kuormasta menisi läpi, ja kuinka kauas betonin reunojen pitäisi siirtyä?
   const x: CantileverInput = { ...i, attach: o.fixing === "bolt" ? "bolt" : "cast" };
-  const scaled = (k: number) => { const n = { ...x, loads: x.loads.map((l) => ({ ...l, F: l.F * k, H: l.H * k })) }; return fixings(n, casesOf(n), true).length > 0; };
+  const part = (k: number): CantileverInput => ({ ...x, loads: x.loads.map((l) => ({ ...l, F: l.F * k, H: l.H * k })) });
+  const scaled = (k: number) => { const n = part(k); return fixings(n, casesOf(n), true).length > 0; };
   let share = 0;
   for (let step = 0.5; step > 0.01; step /= 2) if (scaled(share + step)) share += step;
+  let tried: CantileverInput | null = null;
+  if (x.attach === "cast" && share > 0) {
+    const n = part(share), b = combine(last, fixings(n, casesOf(n)), casesOf(n));
+    if (b) {
+      tried = { ...b.i, loads: i.loads };
+      // Levy täydelle kuormalle, jotta puutteeksi jää vain kiinnitys betoniin.
+      const thin = () => design(tried!).checks.some((c) => c.id === "basePlate" && !c.ok);
+      for (const t of PLATES) if (t > tried.tb && thin()) tried.tb = t;
+    }
+  }
   const up = i.cTop + i.s1 / 2, down = i.cBot + i.s1 / 2, side = i.cSide + i.s2 / 2;
   const works = (u: number, d: number, w: number) => fixings({ ...x, cTop: u - i.s1 / 2, cBot: d - i.s1 / 2, cSide: w - i.s2 / 2 }, cases, true).length > 0;
   const FAR = 5000, tries = (now: number) => [now, ...[150, 200, 250, 300, 350, 400, 500, 600, 800, 1000, 1250, 1500, 2000, 3000, FAR].filter((c) => c > now)];
@@ -144,5 +157,5 @@ export function search(i: CantileverInput, o: SearchOptions): SearchResult {
     const u = tries(up).find((c) => works(c, d, Math.max(side, FAR)))!;
     edgeNeeded = { up: u, down: d, side: tries(side).find((c) => works(u, d, c))! };
   }
-  return { ...none, reason: "fixing", share, edgeNeeded };
+  return { ...none, reason: "fixing", share, edgeNeeded, tried };
 }

@@ -74,12 +74,15 @@ export default function CantileverCalculator() {
     if (s.found) {
       const n = s.found, plate = `${f(n.hb)} × ${f(n.bb)} × ${f(n.tb)} mm`;
       setBefore(i); setI(n);
-      return setNote(`Kevein riittävä: ${n.series === "SHS" || n.series === "RHS" ? `${SERIES_LABEL[n.series].toLowerCase()} ` : ""}${n.tube}, hitsi a ${f(n.aw)} mm, ${n.attach === "cast" ? `betoniin valettu kiinnityslevy ${plate} ja 4 tappia ø${n.ds}, syvyys ${f(n.hefS)} mm` : `pohjalevy ${plate} ja annetut ankkurit`}. Terästä ${f(s.mass, 1)} kg.${s.switched ? " Annetut ankkurit eivät riittäneet, joten kiinnitys vaihtui kiinnityslevyyn." : ""}`);
+      return setNote(`Kevein riittävä: ${n.series === "SHS" || n.series === "RHS" ? `${SERIES_LABEL[n.series].toLowerCase()} ` : ""}${n.tube}, hitsi a ${f(n.aw)} mm, ${n.attach === "cast" ? `betoniin valettu kiinnityslevy ${plate} ja 4 ${STUDS[n.ds].bar ? "kannallista harjatankoa" : "tappia"} ø${n.ds}, syvyys ${f(n.hefS)} mm` : `pohjalevy ${plate} ja annetut ankkurit`}. Terästä ${f(s.mass, 1)} kg.${s.switched ? " Annetut ankkurit eivät riittäneet, joten kiinnitys vaihtui kiinnityslevyyn." : ""}`);
     }
     if (s.reason === "profile") return setNote("Mikään valituista profiileista ei riitä. Laajenna profiilien valintaa, valitse lujempi teräs tai lyhennä uloketta.");
     const Fk = i.loads.reduce((t, l) => t + l.F, 0), share = Math.floor(s.share * 100);
-    setNote(`Kiinnitys betoniin ei riitä millään kokeillulla levyllä, vaikka profiili riittäisi. ${share > 0 ? `Nykyisillä reunaetäisyyksillä kiinnitys kestää noin ${share} % kuormasta${i.loads.length === 1 && Fk !== 0 ? ` eli ${f(Math.floor(Math.abs(Fk) * share / 10) / 10, 1)} kN` : ""}.` : ""} ${s.edgeNeeded
-      ? `Ratkaisu löytyy, jos ulokkeen akselilta on betonin yläreunaan vähintään ${f(s.edgeNeeded.up)} mm, alareunaan ${f(s.edgeNeeded.down)} mm ja sivureunoihin ${f(s.edgeNeeded.side)} mm. Jos seinä jatkuu merkittyjen reunojen yli, korjaa reunaetäisyydet.`
+    // Kuva ja tarkistukset näyttävät kokeillun kiinnityslevyn, vaikka se ei kestä.
+    const shown = s.tried ?? (fixing !== "bolt" ? { ...i, attach: "cast" as const } : null);
+    if (shown) { setBefore(i); setI(shown); }
+    setNote(`Kiinnitys betoniin ei riitä millään kokeillulla levyllä, vaikka profiili riittäisi. ${s.tried ? "Kuvassa on paras kokeiltu kiinnityslevy, joka ei kestä koko kuormaa. " : ""}${share > 0 ? `Nykyisillä reunaetäisyyksillä kiinnitys kestää noin ${share} % kuormasta${i.loads.length === 1 && Fk !== 0 ? ` eli ${f(Math.floor(Math.abs(Fk) * share / 10) / 10, 1)} kN` : ""}.` : ""} ${s.edgeNeeded
+      ? `Ratkaisu löytyy, jos ulokkeen akselilta on betonin yläreunaan vähintään ${f(s.edgeNeeded.up)} mm, alareunaan ${f(s.edgeNeeded.down)} mm ja sivureunoihin ${f(s.edgeNeeded.side)} mm. Jos betoni jatkuu merkittyjen reunojen yli, korjaa reunaetäisyydet.`
       : fixing === "bolt" ? "Kokeile kiinnityslevyä tai vahvempia ankkureita." : "Paksumpi seinä, lujempi betoni tai tiheämpi kannakeväli auttaa."}`);
   };
 
@@ -128,7 +131,7 @@ export default function CantileverCalculator() {
           <fieldset>
             <legend>Pienin riittävä ratkaisu</legend>
             <Field label="Kokeiltavat profiilit"><Select<Family> label="Kokeiltavat profiilit" value={family} onChange={setFamily} options={[["all", "Kaikki"], ["tube", "Putket"], ["I", "IPE ja HE"], ["same", "Valittu sarja"]]} /></Field>
-            <Field label="Kiinnitys seinään"><Select<Fixing> label="Kokeiltava kiinnitys" value={fixing} onChange={setFixing} options={[["auto", "Tarvittava"], ["bolt", "Ankkurit"], ["cast", "Kiinnityslevy"]]} /></Field>
+            <Field label="Kiinnitys seinään"><Select<Fixing> label="Kokeiltava kiinnitys" value={fixing} onChange={(x) => { setFixing(x); if (x !== "auto") set("attach")(x); }} options={[["auto", "Tarvittava"], ["bolt", "Ankkurit"], ["cast", "Kiinnityslevy"]]} /></Field>
             <div className="suggest">
               <button className="primary" onClick={onSearch}>Etsi pienin ratkaisu</button>
               {before && <button onClick={() => { setI(before); setBefore(null); setNote(""); }}>Palauta edelliset mitat</button>}
@@ -156,7 +159,7 @@ export default function CantileverCalculator() {
 
           <fieldset>
             <legend>Levy ja betoni</legend>
-            <Field label="Kiinnitys seinään"><Select<"bolt" | "cast"> label="Kiinnitys seinään" value={i.attach} onChange={set("attach")} options={[["bolt", "Ankkurit"], ["cast", "Kiinnityslevy"]]} /></Field>
+            <Field label="Kiinnitys seinään"><Select<"bolt" | "cast"> label="Kiinnitys seinään" value={i.attach} onChange={(x) => { set("attach")(x); if (fixing !== "auto") setFixing(x); }} options={[["bolt", "Ankkurit"], ["cast", "Kiinnityslevy"]]} /></Field>
             {num("hb", "Levyn korkeus", "mm")}
             {num("bb", "Levyn leveys", "mm")}
             {num("tb", "Levyn paksuus", "mm")}
@@ -168,6 +171,7 @@ export default function CantileverCalculator() {
             {num("cSide", "Sivureuna ankkurista", "mm")}
             <Field label="Betonin tila"><Select label="Betonin tila" value={i.cracked ? "h" : "e"} onChange={(x) => set("cracked")(x === "h")} options={[["h", "Halkeillut"], ["e", "Halkeilematon"]]} /></Field>
             <Field label="Raudoitusväli"><Select label="Raudoitusväli" value={i.denseRebar ? "t" : "h"} onChange={(x) => set("denseRebar")(x === "t")} options={[["h", "150 mm tai yli"], ["t", "Alle 150 mm"]]} /></Field>
+            <p className="hint" style={{ gridColumn: "1 / -1" }}>Reunaetäisyys mitataan vapaaseen betonireunaan. Jos rakenne jatkuu siihen suuntaan, esimerkiksi pilari perustukselle asti, anna etäisyydeksi 5000 mm.</p>
           </fieldset>
 
           <fieldset>
@@ -175,10 +179,10 @@ export default function CantileverCalculator() {
             {num("s1", "Rivien pystyväli", "mm")}
             {num("s2", "Vaakaväli", "mm")}
             {i.attach === "cast" ? <>
-              <Field label="Tapin halkaisija" unit="mm"><Select label="Tapin halkaisija" value={String(i.ds)} onChange={(x) => set("ds")(Number(x))} options={opts(Object.keys(STUDS))} /></Field>
+              <Field label="Tapin halkaisija" unit="mm"><Select label="Tapin halkaisija" value={String(i.ds)} onChange={(x) => set("ds")(Number(x))} options={Object.entries(STUDS).map(([d, s]) => [d, s.bar ? `${d}, harjatanko B500B` : `${d}, tappi SD`] as const)} /></Field>
               {num("hefS", "Tapin tehollinen syvyys hef", "mm", <>Tehollinen syvyys h<sub>ef</sub></>)}
               {!i.cracked && num("ccrSp", "Halkeaminen ccr,sp", "mm", <>Halkeaminen c<sub>cr,sp</sub></>)}
-              <p className="hint" style={{ gridColumn: "1 / -1" }}>Teräslevy valetaan seinän pinnan tasoon, ja uloke hitsataan siihen. Kannallisten tappien (SD, f<sub>uk</sub> 450 MPa) kestävyydet lasketaan mitoista. Syvyys mitataan betonin pinnasta kantaan. Lisäraudoitusta ei hyödynnetä. Tarkista valmiin kiinnityslevyn arvot sen ETA-hyväksynnästä.</p>
+              <p className="hint" style={{ gridColumn: "1 / -1" }}>Teräslevy valetaan seinän pinnan tasoon, ja uloke hitsataan siihen. Kannallisten tappien (SD, f<sub>uk</sub> 450 MPa) ja kannallisten harjatankojen (B500B) kestävyydet lasketaan mitoista. Syvyys mitataan betonin pinnasta kantaan. Lisäraudoitusta ei hyödynnetä. Tarkista valmiin kiinnityslevyn arvot sen ETA-hyväksynnästä.</p>
             </> : <>
             <Field label="Ankkurityyppi"><Select label="Ankkurityyppi" value={i.anchor} onChange={set("anchor")} options={[["mek", "Mekaaninen"], ["kem", "Kemiallinen"]]} /></Field>
             <Field label="Ankkurikoko"><Select label="Ankkurikoko" value={String(i.da)} onChange={(x) => set("da")(Number(x))} options={ANCHOR_D.map((x) => [x, `M${x}`] as const)} /></Field>

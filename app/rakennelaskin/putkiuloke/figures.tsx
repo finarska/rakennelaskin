@@ -52,7 +52,7 @@ export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<Cantilev
   );
   return (
     <figure>
-      <figcaption>Leikkaus sivulta, mitat mm</figcaption>
+      <figcaption>Leikkaus sivulta, mitat mm. {cast ? `Betoniin valettu kiinnityslevy ${f(i.hb)} × ${f(i.bb)} × ${f(i.tb)}, 2 × 2 ø${i.ds}, syvyys ${f(i.hefS)}` : `Pohjalevy ${f(i.hb)} × ${f(i.bb)} × ${f(i.tb)}, ankkurit 2 × 2 M${i.da}`}</figcaption>
       <svg viewBox={`${x0} ${y0} ${x1 - x0} ${yd + 26 * k - y0}`} style={{ maxHeight: 460 }} role="img" className="uloke"
         aria-label={`Putkiuloke sivulta: seinä ${f(i.hc)} mm, uloke ${f(i.L)} mm, kuorma ${kN(v.Fk)} kN ${up ? "ylöspäin" : "alaspäin"} ${f(xF)} mm päässä seinästä`}>
         <rect className="conc" x={-i.hc} y={wt} width={i.hc} height={wb - wt} style={{ strokeWidth: k }} />

@@ -19,19 +19,24 @@ export interface AnchorInput {
   ccrSp: number; hmin: number; cmin: number; smin: number;
 }
 
-/** Kannalliset tapit EN ISO 13918 SD: kannan halkaisija ja paksuus [mm]. */
-export const STUDS: Record<number, { dh: number; k: number }> = {
-  10: { dh: 19, k: 7 }, 13: { dh: 25, k: 8 }, 16: { dh: 32, k: 8 }, 19: { dh: 32, k: 10 }, 22: { dh: 35, k: 10 },
+/**
+ * Kiinnityslevyn tapit: kannan halkaisija dh ja paksuus k piirtoa ja syvyyttä varten, th = kannan tasapaksu osa [mm].
+ * 10–22: kannalliset tapit EN ISO 13918 SD, S235J2+C450. 20 ja 25: kannalliset harjatangot B500B, mitat Peikko WELDA Strong.
+ */
+export const STUDS: Record<number, { dh: number; k: number; th: number; fu: number; fy: number; bar?: boolean }> = {
+  10: { dh: 19, k: 7, th: 7, fu: 450, fy: 350 }, 13: { dh: 25, k: 8, th: 8, fu: 450, fy: 350 }, 16: { dh: 32, k: 8, th: 8, fu: 450, fy: 350 },
+  19: { dh: 32, k: 10, th: 10, fu: 450, fy: 350 }, 20: { dh: 46, k: 12, th: 4, fu: 550, fy: 500, bar: true },
+  22: { dh: 35, k: 10, th: 10, fu: 450, fy: 350 }, 25: { dh: 55, k: 13, th: 4, fu: 550, fy: 500, bar: true },
 };
-const STUD_FU = 450, STUD_FY = 350; // S235J2+C450
 
-/** Tapin ominaisarvot mitoista: 7.2.1.3, 7.2.1.5 (k2 = 7,5 / 10,5), 7.2.2.3 (k6 = 0,6) ja taulukko 4.1. */
+/** Tapin ominaisarvot mitoista: 7.2.1.3, 7.2.1.5 (k2 = 7,5 / 10,5, dh enintään 6·th + d), 7.2.2.3 (k6 = 0,6 tai 0,5) ja taulukko 4.1. */
 export function studValues(d: number, hef: number, cracked: boolean, fck: number) {
-  const A = (Math.PI * d * d) / 4, Ah = (Math.PI / 4) * (STUDS[d].dh ** 2 - d * d);
+  const S = STUDS[d], A = (Math.PI * d * d) / 4, Ah = (Math.PI / 4) * (Math.min(S.dh, 6 * S.th + d) ** 2 - d * d);
   return {
     cast: true, anchor: "mek" as const, da: d, hef, As: A,
-    NRks: (A * STUD_FU) / 1e3, VRks: (0.6 * A * STUD_FU) / 1e3, NRkp: ((cracked ? 7.5 : 10.5) * Ah * fck) / 1e3,
-    k8: hef < 60 ? 1 : 2, gInst: 1, gMsN: Math.max(1.4, (1.2 * STUD_FU) / STUD_FY), gMsV: Math.max(1.25, STUD_FU / STUD_FY),
+    NRks: (A * S.fu) / 1e3, VRks: ((S.fu <= 500 ? 0.6 : 0.5) * A * S.fu) / 1e3, NRkp: ((cracked ? 7.5 : 10.5) * Ah * fck) / 1e3,
+    k8: hef < 60 ? 1 : 2, gInst: 1, gMsN: Math.max(1.4, (1.2 * S.fu) / S.fy),
+    gMsV: S.fu <= 800 && S.fy / S.fu <= 0.8 ? Math.max(1.25, S.fu / S.fy) : 1.5,
   };
 }
 
@@ -102,20 +107,26 @@ export function bondResistance(rows: { top: number; bot: number }, alphaSus: num
   return { ...c, R: c.R * psiG, psiSus, psiG };
 }
 
-/** Betonin reunan murtuminen reunaa kohti leikattaessa, 7.2.2.5. Koko leikkaus reunaa lähimmälle riville. */
-export function edgeResistance(edge: number, a: AnchorInput, g: AnchorGeometry) {
-  // Kapea ja ohut rakenneosa: c1 korvataan arvolla c1' (7.2.2.5, kaava 7.49), muuten tulos on tarpeettoman varovainen.
-  const narrow = g.cSide < 1.5 * edge && g.h < 1.5 * edge;
-  const c1 = narrow ? Math.min(edge, Math.max(g.cSide / 1.5, g.h / 1.5, g.s2 / 3)) : edge;
-  const lf = Math.min(a.hef, 12 * a.da);
+/**
+ * Betonin reunan murtuminen, 7.2.2.5, reunaa lähimmälle ankkuririville: c1 = etäisyys tarkasteltavaan reunaan,
+ * s = rivin ankkuriväli, ca ja cb = rivin päiden etäisyydet poikittaisiin reunoihin.
+ */
+function edgeCone(edge: number, s: number, ca: number, cb: number, a: AnchorInput, g: AnchorGeometry) {
+  // Kapea ja ohut rakenneosa: c1 korvataan arvolla c1' (kaava 7.49), muuten tulos on tarpeettoman varovainen.
+  const wide = Math.max(ca, cb), near = Math.min(ca, cb), narrow = wide < 1.5 * edge && g.h < 1.5 * edge;
+  const c1 = narrow ? Math.min(edge, Math.max(wide / 1.5, g.h / 1.5, s / 3)) : edge;
+  const lf = Math.min(a.hef, a.da <= 24 ? 12 * a.da : Math.max(8 * a.da, 300));
   const al = 0.1 * Math.sqrt(lf / c1), be = 0.1 * (a.da / c1) ** 0.2;
   const V0 = (a.cracked ? 1.7 : 2.4) * a.da ** al * lf ** be * Math.sqrt(g.fck) * c1 ** 1.5;
-  const c2 = Math.min(g.cSide, 1.5 * c1);
-  const area = ((2 * c2 + Math.min(g.s2, 3 * c1)) * Math.min(g.h, 1.5 * c1)) / (4.5 * c1 * c1);
-  const psiS = Math.min(1, 0.7 + (0.3 * g.cSide) / (1.5 * c1));
+  const area = ((Math.min(ca, 1.5 * c1) + Math.min(cb, 1.5 * c1) + Math.min(s, 3 * c1)) * Math.min(g.h, 1.5 * c1)) / (4.5 * c1 * c1);
+  const psiS = Math.min(1, 0.7 + (0.3 * near) / (1.5 * c1));
   const psiH = Math.max(1, Math.sqrt((1.5 * c1) / g.h));
   return { R: V0 * area * psiS * psiH, V0, area, psiS, psiH };
 }
+/** Leikkaus kohti ylä- tai alareunaa: koko leikkaus reunaa lähimmälle riville. */
+export const edgeResistance = (edge: number, a: AnchorInput, g: AnchorGeometry) => edgeCone(edge, g.s2, g.cSide, g.cSide, a, g);
+/** Leikkaus sivureunan suuntaan: ψα,V = 2, ja reunaa lähimmälle sarakkeelle tulee puolet leikkauksesta (6.2.2.2). */
+export const sideEdgeResistance = (a: AnchorInput, g: AnchorGeometry) => 2 * edgeCone(g.cSide, g.s1, g.cTop, g.cBot, a, g).R;
 
 export interface Mode { id: string; E: number; R: number } // N
 
@@ -144,7 +155,9 @@ export function anchorModes(f: { Ttop: number; Tbot: number }, V: number, alphaS
     shear.push({ id: "pry", E: Va, R: (a.k8 * cp) / gMc });
     const c1 = V > 0 ? g.cBot : g.cTop;
     // 7.2.2.5(1): reunan murtumista ei tarkisteta, jos reunat ovat vähintään max(10·hef; 60·d) päässä.
-    if (c1 < Math.max(10 * a.hef, 60 * a.da)) shear.push({ id: "edge", E: Va, R: edgeResistance(c1, a, g).R / gMc });
+    const far = Math.max(10 * a.hef, 60 * a.da);
+    if (c1 < far) shear.push({ id: "edge", E: Va, R: edgeResistance(c1, a, g).R / gMc });
+    if (g.cSide < far) shear.push({ id: "side", E: Va / 2, R: sideEdgeResistance(a, g) / gMc });
   }
   const u = (m: Mode[], steel: boolean) => Math.max(0, ...m.filter((x) => x.id.startsWith("steel") === steel).map((x) => x.E / x.R));
   // Taulukko 7.3: teräs neliöllisesti, betoni eksponentilla 1,5.
