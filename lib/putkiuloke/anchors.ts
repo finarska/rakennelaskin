@@ -8,6 +8,7 @@ import { ES } from "../seina/materials";
 export interface AnchorInput {
   anchor: "mek" | "kem"; // mekaaninen tai kemiallinen
   cast?: boolean; // betoniin valettu kannallinen tappi (k1 = 8,9 / 12,7)
+  coneFactor?: number; // valmistajan taulukkoarvo / laskettu kartion kestävyys, enintään 1
   da: number; hef: number;
   NRks: number; VRks: number; // teräksen ominaiskestävyydet [kN/ankkuri]
   NRkp: number; // ulosveto [kN/ankkuri], mekaaninen
@@ -19,19 +20,18 @@ export interface AnchorInput {
   ccrSp: number; hmin: number; cmin: number; smin: number;
 }
 
+export interface Stud { dh: number; k: number; th: number; fu: number; fy: number }
 /**
- * Kiinnityslevyn tapit: kannan halkaisija dh ja paksuus k piirtoa ja syvyyttä varten, th = kannan tasapaksu osa [mm].
- * 10–22: kannalliset tapit EN ISO 13918 SD, S235J2+C450. 20 ja 25: kannalliset harjatangot B500B, mitat Peikko WELDA Strong.
+ * Kiinnityslevyn tapit: kannan halkaisija dh ja paksuus k piirtoa varten, th = kannan tasapaksu osa [mm].
+ * STUDS: kannalliset tapit EN ISO 13918 SD1, S235J2+C450. BARS: kannalliset harjatangot B500B (Strong-levyt).
  */
-export const STUDS: Record<number, { dh: number; k: number; th: number; fu: number; fy: number; bar?: boolean }> = {
-  10: { dh: 19, k: 7, th: 7, fu: 450, fy: 350 }, 13: { dh: 25, k: 8, th: 8, fu: 450, fy: 350 }, 16: { dh: 32, k: 8, th: 8, fu: 450, fy: 350 },
-  19: { dh: 32, k: 10, th: 10, fu: 450, fy: 350 }, 20: { dh: 46, k: 12, th: 4, fu: 550, fy: 500, bar: true },
-  22: { dh: 35, k: 10, th: 10, fu: 450, fy: 350 }, 25: { dh: 55, k: 13, th: 4, fu: 550, fy: 500, bar: true },
-};
+const SD = { fu: 450, fy: 350 }, B500B = { th: 4, fu: 550, fy: 500 };
+export const STUDS: Record<number, Stud> = { 10: { dh: 19, k: 7, th: 7, ...SD }, 13: { dh: 25, k: 8, th: 8, ...SD }, 16: { dh: 32, k: 8, th: 8, ...SD } };
+export const BARS: Record<number, Stud> = { 16: { dh: 38, k: 10, ...B500B }, 20: { dh: 46, k: 12, ...B500B }, 25: { dh: 55, k: 13, ...B500B } };
 
 /** Tapin ominaisarvot mitoista: 7.2.1.3, 7.2.1.5 (k2 = 7,5 / 10,5, dh enintään 6·th + d), 7.2.2.3 (k6 = 0,6 tai 0,5) ja taulukko 4.1. */
-export function studValues(d: number, hef: number, cracked: boolean, fck: number) {
-  const S = STUDS[d], A = (Math.PI * d * d) / 4, Ah = (Math.PI / 4) * (Math.min(S.dh, 6 * S.th + d) ** 2 - d * d);
+export function studValues(d: number, hef: number, cracked: boolean, fck: number, S: Stud) {
+  const A = (Math.PI * d * d) / 4, Ah = (Math.PI / 4) * (Math.min(S.dh, 6 * S.th + d) ** 2 - d * d);
   return {
     cast: true, anchor: "mek" as const, da: d, hef, As: A,
     NRks: (A * S.fu) / 1e3, VRks: ((S.fu <= 500 ? 0.6 : 0.5) * A * S.fu) / 1e3, NRkp: ((cracked ? 7.5 : 10.5) * Ah * fck) / 1e3,
@@ -91,7 +91,7 @@ export function cone(N0: number, ccr: number, rows: { top: number; bot: number }
   return { R: N0 * area * psiS * psiRe * psiEc, area, psiS, psiRe, psiEc };
 }
 
-export const coneBasic = (a: AnchorInput, fck: number) => (a.cast ? (a.cracked ? 8.9 : 12.7) : a.cracked ? 7.7 : 11) * Math.sqrt(fck) * a.hef ** 1.5;
+export const coneBasic = (a: AnchorInput, fck: number) => (a.cast ? (a.cracked ? 8.9 : 12.7) : a.cracked ? 7.7 : 11) * Math.sqrt(fck) * a.hef ** 1.5 * (a.coneFactor ?? 1);
 
 /** Yhdistetty ulosveto ja murtokartio, 7.2.1.6 (kemiallinen ankkuri). alphaSus = pitkäaikaisen kuorman osuus. */
 export function bondResistance(rows: { top: number; bot: number }, alphaSus: number, a: AnchorInput, g: AnchorGeometry) {

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { STUDS } from "@/lib/putkiuloke/anchors";
+import { findPlate, plateName, studOf } from "@/lib/putkiuloke/plates";
 import { tubeOf, type CantileverInput, type CantileverResult } from "@/lib/putkiuloke/design";
 
 const f = (x: number) => x.toLocaleString("fi-FI", { maximumFractionDigits: 1 });
@@ -21,7 +21,7 @@ const kN = (x: number) => Math.abs(x).toLocaleString("fi-FI", { minimumFractionD
 
 /** Pystyleikkaus mittakaavassa: seinä, levy, profiili ja kuormanuolet. y kasvaa alaspäin, nolla putken akselilla. */
 export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<CantileverResult["values"]> }) {
-  const T = tubeOf(i)!, h = T.h, cast = i.attach === "cast", out0 = cast ? 0 : i.tb;
+  const T = tubeOf(i)!, h = T.h, cast = i.attach === "cast", out0 = cast ? 0 : i.tb, cp = findPlate(i.castPlate)!, S = studOf(cp);
   // Kaukaisia betonireunoja ei piirretä mittakaavassa: seinä katkaistaan kuvan reunaan.
   const cap = 160, wt = -i.s1 / 2 - Math.min(i.cTop, cap), wb = i.s1 / 2 + Math.min(i.cBot, cap);
   const k = Math.max((i.hc + i.L) / 420, (wb - wt) / 330), fs = 13 * k, tick = 5 * k;
@@ -52,7 +52,7 @@ export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<Cantilev
   );
   return (
     <figure>
-      <figcaption>Leikkaus sivulta, mitat mm. {cast ? `Betoniin valettu kiinnityslevy ${f(i.hb)} × ${f(i.bb)} × ${f(i.tb)}, 2 × 2 ø${i.ds}, syvyys ${f(i.hefS)}` : `Pohjalevy ${f(i.hb)} × ${f(i.bb)} × ${f(i.tb)}, ankkurit 2 × 2 M${i.da}`}</figcaption>
+      <figcaption>Leikkaus sivulta, mitat mm. {cast ? `${plateName(cp)}, levyn paksuus ${f(i.tb)}, 2 × 2 ø${i.ds}` : `Pohjalevy ${f(i.hb)} × ${f(i.bb)} × ${f(i.tb)}, ankkurit 2 × 2 M${i.da}`}</figcaption>
       <svg viewBox={`${x0} ${y0} ${x1 - x0} ${yd + 26 * k - y0}`} style={{ maxHeight: 460 }} role="img" className="uloke"
         aria-label={`Putkiuloke sivulta: seinä ${f(i.hc)} mm, uloke ${f(i.L)} mm, kuorma ${kN(v.Fk)} kN ${up ? "ylöspäin" : "alaspäin"} ${f(xF)} mm päässä seinästä`}>
         <rect className="conc" x={-i.hc} y={wt} width={i.hc} height={wb - wt} style={{ strokeWidth: k }} />
@@ -60,7 +60,7 @@ export function SideView({ i, v }: { i: CantileverInput; v: NonNullable<Cantilev
         <path className={T.kind === "I" ? "flange" : "limit"} d={`M${out0} ${-h / 2 + T.tf}H${i.L}M${out0} ${h / 2 - T.tf}H${i.L}`} style={{ strokeWidth: k }} />
         <rect className="plate" x={cast ? -i.tb : 0} y={-i.hb / 2} width={i.tb} height={i.hb} />
         {[-i.s1 / 2, i.s1 / 2].map((y) => cast
-          ? <path key={y} className="bolt-fill" d={`M${-i.tb} ${y - i.ds / 2}H${-i.hefS}v${-(STUDS[i.ds].dh - i.ds) / 2}h${-STUDS[i.ds].k}v${STUDS[i.ds].dh}h${STUDS[i.ds].k}v${-(STUDS[i.ds].dh - i.ds) / 2}H${-i.tb}Z`} />
+          ? <path key={y} className="bolt-fill" d={`M${-i.tb} ${y - i.ds / 2}H${-i.hefS}v${-(S.dh - i.ds) / 2}h${-S.k}v${S.dh}h${S.k}v${-(S.dh - i.ds) / 2}H${-i.tb}Z`} />
           : <path key={y} className="bolt" d={`M${-i.hef} ${y}H${i.tb + i.da}`} style={{ strokeWidth: i.da }} />)}
         {v.A.F !== 0 && <>
           <path className="load" d={`M${xF} ${tail}V${tip + s * 9 * k}`} style={{ strokeWidth: 3.5 * k }} />

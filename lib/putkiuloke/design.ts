@@ -6,7 +6,8 @@
 import type { Check } from "../seina/design";
 import { LOAD_TYPES, ulsCombos, type LoadType } from "../seina/loads";
 import { CONCRETES } from "../seina/materials";
-import { AS, STUDS, anchorModes, plateForces, studValues, type AnchorGeometry, type AnchorInput, type PlateForces } from "./anchors";
+import { AS, anchorModes, plateForces, studValues, type AnchorGeometry, type AnchorInput, type PlateForces } from "./anchors";
+import { CAST_PLATES, findPlate, plateMin, studOf, tableFactors, type Plate } from "./plates";
 import { E_STEEL as E, GAMMA, strength, type Steel } from "../teras/materials";
 import { findProfile, makeRHS, type AnySeries, type Profile } from "../teras/profiles";
 import { classify, modulus, mRdY, patchRd, vRd } from "../teras/section";
@@ -27,6 +28,7 @@ export interface CantileverInput extends AnchorInput {
   series: ProfileSeries; tube: string; flat: boolean; forming: "cold" | "hot"; tubeGrade: Steel; aw: number;
   // kiinnitys: "bolt" = pohjalevy jälkiasennetuin ankkurein, "cast" = betoniin valettu kiinnityslevy, johon profiili hitsataan
   attach: "bolt" | "cast"; ds: number; hefS: number; // tapin halkaisija ja tehollinen syvyys
+  castPlate: string; turned: boolean; // luettelon kiinnityslevy; turned = pidempi sivu vaakaan. Mitat asettaa withPlate.
   plateGrade: Steel; hb: number; bb: number; tb: number; s1: number; s2: number;
   concrete: string; hc: number; cTop: number; cBot: number; cSide: number;
   KFI: number; deflLimit: number;
@@ -53,7 +55,27 @@ const tubeFy = (i: CantileverInput, T: Profile) => strength(i.tubeGrade, T.tmax,
 const plateOut = (i: CantileverInput) => (i.attach === "cast" ? 0 : i.tb);
 /** Ankkurien arvot: tuotteen arvot tai tapin mitoista lasketut. */
 export function anchorsOf(i: CantileverInput): AnchorInput & { As: number } {
-  return i.attach === "cast" ? { ...i, ...studValues(i.ds, i.hefS, i.cracked, CONCRETES[i.concrete]) } : { ...i, cast: false, As: AS[i.da] };
+  if (i.attach === "bolt") return { ...i, cast: false, As: AS[i.da] };
+  const p = findPlate(i.castPlate)!, v = studValues(p.d, p.hef, i.cracked, CONCRETES[i.concrete], studOf(p)), k = tableFactors(p, i.denseRebar);
+  // Halkeaminen: ccr,sp = 1,5·hef (tekninen ohje: tarkistus jää pois yhdellä tapilla, kun c ≥ 1,5·hef, ja ryhmällä, kun c ≥ 1,8·hef).
+  return { ...i, ...v, VRks: v.VRks * k.shear, k8: v.k8 * k.shear, coneFactor: k.cone, ccrSp: 1.5 * p.hef };
+}
+
+const plateDims = (p: Plate, turned: boolean) => ({
+  hb: turned ? p.B : p.L, bb: turned ? p.L : p.B, tb: p.t, s1: turned ? p.sB : p.sL, s2: turned ? p.sL : p.sB, ds: p.d, hefS: p.hef, plateGrade: "S355" as const,
+});
+type Axis = Pick<CantileverInput, "s1" | "s2" | "cTop" | "cBot" | "cSide">;
+/** Uudet ankkurivälit niin, että ulokkeen akselin paikka betonissa säilyy. */
+export const keepAxis = (i: Axis, s1: number, s2: number): Axis => ({ s1, s2, cTop: i.cTop + (i.s1 - s1) / 2, cBot: i.cBot + (i.s1 - s1) / 2, cSide: i.cSide + (i.s2 - s2) / 2 });
+/** Vaihtaa kiinnitykseksi luettelon kiinnityslevyn. */
+export function withPlate(i: CantileverInput, p: Plate, turned: boolean): CantileverInput {
+  const d = plateDims(p, turned && p.B !== p.L);
+  return { ...i, ...d, ...keepAxis(i, d.s1, d.s2), attach: "cast", castPlate: p.id, turned: turned && p.B !== p.L };
+}
+/** Pienin sarjan levy, johon profiili mahtuu hitsinsä kanssa; muuten suurin. */
+export function firstPlate(i: CantileverInput, strong: boolean): Plate {
+  const T = tubeOf(i), set = CAST_PLATES.filter((p) => p.strong === strong);
+  return set.find((p) => !T || (p.L >= T.h + 40 && p.B >= T.b + 40)) ?? set[set.length - 1];
 }
 const fi = (x: number, n = 0) => x.toLocaleString("fi-FI", { minimumFractionDigits: n, maximumFractionDigits: n });
 
@@ -279,8 +301,8 @@ export function validate(i: CantileverInput): string[] {
   range(i.hc, 80, 1000, "Betonin paksuuden (mm)");
   range(i.cTop, 30, 1e5, "Ylärivin reunaetäisyyden (mm)"); range(i.cBot, 30, 1e5, "Alarivin reunaetäisyyden (mm)"); range(i.cSide, 30, 1e5, "Sivureunan etäisyyden (mm)");
   if (i.attach === "cast") {
-    if (!STUDS[i.ds]) e.push("Valitse tapin halkaisija luettelosta.");
-    range(i.hefS, 40, 500, "Tapin tehollisen syvyyden hef (mm)");
+    const p = findPlate(i.castPlate);
+    if (!p || Object.entries(plateDims(p, i.turned)).some(([k, x]) => i[k as keyof CantileverInput] !== x)) return ["Valitse kiinnityslevy luettelosta."];
   } else {
     range(i.hef, 40, 500, "Ankkurin tehollisen syvyyden hef (mm)");
     range(i.NRks, 1, 1000, "Ankkurin NRk,s:n (kN)"); range(i.VRks, 1, 1000, "Ankkurin VRk,s:n (kN)");
@@ -290,7 +312,7 @@ export function validate(i: CantileverInput): string[] {
     range(i.gMsN, 1, 3, "Osavarmuusluvun γMs,N"); range(i.gMsV, 1, 3, "Osavarmuusluvun γMs,V");
     range(i.hmin, 50, 1000, "Ankkurin hmin:n (mm)"); range(i.cmin, 20, 1000, "Ankkurin cmin:n (mm)"); range(i.smin, 20, 1000, "Ankkurin smin:n (mm)");
   }
-  if (!i.cracked) range(i.ccrSp, 20, 2000, "Ankkurin ccr,sp:n (mm)");
+  if (!i.cracked && i.attach === "bolt") range(i.ccrSp, 20, 2000, "Ankkurin ccr,sp:n (mm)");
   if (i.loads.length > 8) e.push("Kuormarivejä voi olla enintään 8.");
   for (const l of i.loads) {
     if (![l.F, l.H].every(Number.isFinite)) e.push(`Kuormarivillä "${l.name}" on virheellinen luku.`);
@@ -322,10 +344,11 @@ export function caseActions(i: CantileverInput, c: Case, sw = selfWeight(i)) {
   return { A: actions(i, c.f, c.g, sw), sus: actions(i, c.f.map((f, k) => f * (i.loads[k].type === "G" ? 1 : LOAD_TYPES[i.loads[k].type].psi2)), c.g, sw) };
 }
 
-/** Vähimmäismitat: jälkiasennetulla ankkurilla tuotteen arvot, tapilla s ≥ 5d, c ≥ max(3d; 0,5·hef; 50) ja 20 mm betonia kannan takana. */
+/** Vähimmäismitat: jälkiasennetulla ankkurilla tuotteen arvot, kiinnityslevyllä teknisen ohjeen cmin = smin ja hmin = hef + th + 20 mm sekä c ≥ 0,5·hef. */
 export function minimums(i: CantileverInput) {
   if (i.attach === "bolt") return { h: i.hmin, c: i.cmin, s: i.smin };
-  return { h: i.hefS + STUDS[i.ds].k + 20, c: Math.max(50, 3 * i.ds, 0.5 * i.hefS), s: 5 * i.ds };
+  const p = findPlate(i.castPlate)!, c = plateMin(p);
+  return { h: p.hef + studOf(p).th + 20, c: Math.max(c, 0.5 * p.hef), s: c };
 }
 
 export function design(i: CantileverInput): CantileverResult {
@@ -352,7 +375,7 @@ export function design(i: CantileverInput): CantileverResult {
   });
   const c = Math.min(i.cTop, i.cBot, i.cSide), min = minimums(i), geo = i.hc >= min.h && c >= min.c && Math.min(i.s1, i.s2) >= min.s;
   checks.push({
-    id: "geo", title: cast ? "Tapin vähimmäismitat" : "Ankkurin vähimmäismitat", clause: cast ? "Yleiset rajat, tarkista tuotteen ETA" : "Tuotteen ETA", util: null, ok: geo,
+    id: "geo", title: cast ? "Tapin vähimmäismitat" : "Ankkurin vähimmäismitat", clause: cast ? "Valmistajan tekninen ohje" : "Tuotteen ETA", util: null, ok: geo,
     value: `h = ${fi(i.hc)}, c = ${fi(c)}, s = ${fi(Math.min(i.s1, i.s2))} mm`, limit: `vähintään ${fi(min.h)}, ${fi(min.c)} ja ${fi(min.s)} mm`,
   });
   const warnings: string[] = [];
@@ -378,7 +401,7 @@ export function steelMass(i: CantileverInput) {
 /** Esimerkki. Kuormat, putken koko ja ankkurin arvot ovat oletuksia. */
 export const DEFAULT_INPUT: CantileverInput = {
   L: 260, d: 0, ss: 80, series: "SHS", tube: "100x100x5", flat: false, forming: "cold", tubeGrade: "S355", aw: 4,
-  attach: "bolt", ds: 16, hefS: 125,
+  attach: "bolt", ds: 16, hefS: 157, castPlate: "200x200-162", turned: false,
   plateGrade: "S355", hb: 200, bb: 200, tb: 15, s1: 140, s2: 140,
   concrete: "C25/30", hc: 180, cTop: 85, cBot: 125, cSide: 1000,
   anchor: "mek", da: 12, hef: 70, NRks: 40, VRks: 25, NRkp: 12, tauRk: 7, tauUcr: 12, psi0sus: 0.6, k8: 2, gInst: 1, gMsN: 1.5, gMsV: 1.25,

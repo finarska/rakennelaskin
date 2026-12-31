@@ -130,9 +130,11 @@ Betoniseinään kiinnitetty putki tai I-profiili, jonka päässä on pysty- ja v
 | Kiepahdus | EN 1993-1-1, 6.3.2, kuorma yläpinnalla; I-profiilit ja korkeat suorakaideputket |
 | Hitsi | EN 1993-1-8, 4.5.3.3 (yksinkertaistettu menetelmä), ympärihitsaus viivamallina |
 | Ankkurivoimat | EN 1992-4, 6.2.1, jäykkä levy, betoni kimmoinen ja vain puristettuna |
-| Ankkurien kestävyys | EN 1992-4, 7.2.1–7.2.3, jälkiasennettu mekaaninen tai kemiallinen, tai valetun kiinnityslevyn kannalliset tapit (fuk 450 MPa) tai harjatangot (B500B, ø20 ja ø25, k6 = 0,5), k1 = 8,9/12,7, k2 = 7,5/10,5; reunan murtumisessa koko leikkaus reunaa lähimmälle riville, sivureunan suunnassa puolet leikkauksesta ja ψα,V = 2; ψM,N = 1 |
+| Ankkurien kestävyys | EN 1992-4, 7.2.1–7.2.3, jälkiasennettu mekaaninen tai kemiallinen, tai betoniin valettu kiinnityslevy, k1 = 8,9/12,7, k2 = 7,5/10,5; reunan murtumisessa koko leikkaus reunaa lähimmälle riville, sivureunan suunnassa puolet leikkauksesta ja ψα,V = 2; ψM,N = 1 |
 
-Haku (`lib/putkiuloke/search.ts`) valitsee pienimmän teräsmassan (profiili, levy ja tapit) luettelon profiileista, levyistä 10–60 mm ja ankkurivälien ruudukosta. Hitsi on pienin riittävä, 3 mm … seinämän tai uuman paksuus. Jokainen ehdotus varmistetaan koko laskelmalla. Profiilin akselin paikka seinässä ei muutu.
+Kiinnityslevyt (`lib/putkiuloke/plates.ts`): Kiinnityslevy = Peikko WELDA ja Kiinnityslevy Strong = Peikko WELDA Strong, 2 × 2 tapin koot. Mitat, teräkset ja taulukkokestävyydet teknisestä ohjeesta (ES 01/2020 taulukot 3, 5, 6 ja 8, samat CH 06/2018). Tapit SD1 (fuk 450, fyk 350, EN ISO 13918) ja B500B-harjatangot (fuk 550, fyk 500; ohje antaa vain teräksen nimen). Kestävyydet lasketaan EN 1992-4:n mukaan. Kartion ja leikkauksen kestävyys pienennetään kertoimella, jos laskettu arvo ylittää taulukon arvon taulukon oloissa (C25/30 halkeillut, reunat kaukana). ccr,sp = 1,5·hef, cmin 50 tai 70 mm ja vähintään 0,5·hef, hmin = hef + th + 20 mm. ETA-16/0430:n liitteitä ei ole käytetty.
+
+Haku (`lib/putkiuloke/search.ts`) valitsee pienimmän teräsmassan (profiili, levy ja tapit) luettelon profiileista ja kiinnityslevyistä tai pohjalevyistä 10–60 mm ja ankkurivälien ruudukosta. Hitsi on pienin riittävä, 3 mm … seinämän tai uuman paksuus. Jokainen ehdotus varmistetaan koko laskelmalla. Profiilin akselin paikka seinässä ei muutu.
 
 Rajaus: ei käsittele vääntöä eikä seinän suuntaista vaakavoimaa. Ei tarkista kuormaa tuovaa rakennetta, seinän omaa kestävyyttä, väsymistä, paloa, korroosiota eikä ankkurien siirtymää. Ankkurin tuotearvot annetaan ETA:sta; oletukset ovat esimerkkejä.
 

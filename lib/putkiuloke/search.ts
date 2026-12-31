@@ -1,7 +1,8 @@
 /** Pienimmän riittävän ulokkeen haku: profiili, hitsi, levy ja kiinnitys. */
-import { STUDS, plateForces } from "./anchors";
+import { plateForces } from "./anchors";
+import { CAST_PLATES } from "./plates";
 import {
-  actions, anchorsOf, betonEcm, caseActions, casesOf, design, fixingUtils, minimums, plateStress, profileUtils, slsDeflection, steelMass, tubeOf,
+  actions, anchorsOf, betonEcm, caseActions, casesOf, design, fixingUtils, minimums, plateStress, profileUtils, slsDeflection, steelMass, tubeOf, withPlate,
   type CantileverInput, type Case, type ProfileSeries,
 } from "./design";
 import { CONCRETES } from "../seina/materials";
@@ -9,7 +10,7 @@ import { strength } from "../teras/materials";
 import { I_SERIES, profilesOf, type Profile } from "../teras/profiles";
 
 export type Family = "same" | "tube" | "I" | "all";
-export type Fixing = "auto" | "bolt" | "cast";
+export type Fixing = "auto" | "bolt" | "cast" | "strong";
 export interface SearchOptions { family: Family; fixing: Fixing }
 
 export interface SearchResult {
@@ -28,7 +29,6 @@ export interface SearchResult {
 
 const PLATES = [10, 12, 15, 20, 25, 30, 35, 40, 50, 60];
 const SPACING = [80, 100, 120, 140, 160, 180, 200, 220, 250, 280, 320, 360, 400, 450, 500];
-const HEF = [50, 75, 100, 125, 150, 175, 200, 250, 275, 300, 350, 430];
 const ceil10 = (x: number) => Math.ceil(x / 10 - 1e-9) * 10;
 
 interface Pick { p: Profile; series: ProfileSeries; aw: number }
@@ -58,32 +58,51 @@ function profileFits(i: CantileverInput, c: { p: Profile; series: ProfileSeries 
 }
 
 /** Ankkuriryhmät, joilla betoni ja ankkurit kestävät, pienimmästä levystä alkaen. Profiilin akselin paikka seinässä pysyy. */
-function fixings(i: CantileverInput, cases: Case[], first = false): Fix[] {
-  const cast = i.attach === "cast", up = i.cTop + i.s1 / 2, down = i.cBot + i.s1 / 2, side = i.cSide + i.s2 / 2;
+function fixings(i: CantileverInput, cases: Case[], strong: boolean | null, first = false): Fix[] {
+  const up = i.cTop + i.s1 / 2, down = i.cBot + i.s1 / 2, side = i.cSide + i.s2 / 2;
   const A = cases.map((c) => caseActions(i, c)).sort((a, b) => Math.abs(b.A.M) - Math.abs(a.A.M)), out: Fix[] = [];
   const ok = (n: CantileverInput) => {
     const m = minimums(n);
     return n.hc >= m.h && Math.min(n.cTop, n.cBot, n.cSide) >= m.c && Math.min(n.s1, n.s2) >= m.s && !A.some((x) => over(fixingUtils(n, x.A, x.sus, false)));
   };
+  if (i.attach === "cast") {
+    for (const p of CAST_PLATES) for (const turned of p.B === p.L ? [false] : [false, true]) {
+      if (strong !== null && p.strong !== strong) continue;
+      const n = withPlate(i, p, turned);
+      if (Math.min(n.cTop, n.cBot, n.cSide) < 30 || !ok(n)) continue;
+      out.push({ i: n, hb: n.hb, bb: n.bb });
+      if (first) return out;
+    }
+    return out.sort((a, b) => steelMass(a.i) - steelMass(b.i));
+  }
   for (const s1 of SPACING) for (const s2 of SPACING) {
     if (up - s1 / 2 < 30 || down - s1 / 2 < 30 || side - s2 / 2 < 30) continue;
-    for (const d of cast ? Object.keys(STUDS).map(Number) : [i.da]) {
-      const e = Math.max(25, ceil10(1.5 * d)), hb = s1 + 2 * e, bb = s2 + 2 * e;
-      const base = { ...i, s1, s2, hb, bb, cTop: up - s1 / 2, cBot: down - s1 / 2, cSide: side - s2 / 2, ds: cast ? d : i.ds };
-      if (!cast) { if (ok(base)) { out.push({ i: base, hb, bb }); if (first) return out; } continue; }
-      const hefs = HEF.filter((h) => { const n = { ...base, hefS: h }, m = minimums(n); return n.hc >= m.h && Math.min(n.cTop, n.cBot, n.cSide) >= m.c; });
-      // Syvin ei ole aina paras: reunojen lähellä syvyys kasvattaa kartion vaatimaa alaa.
-      const hefS = hefs.find((h) => ok({ ...base, hefS: h }));
-      if (hefS === undefined) continue;
-      if (first) return [{ i: { ...base, hefS }, hb, bb }];
-      out.push({ i: { ...base, hefS }, hb, bb });
-    }
+    const e = Math.max(25, ceil10(1.5 * i.da)), hb = s1 + 2 * e, bb = s2 + 2 * e;
+    const n = { ...i, s1, s2, hb, bb, cTop: up - s1 / 2, cBot: down - s1 / 2, cSide: side - s2 / 2 };
+    if (!ok(n)) continue;
+    out.push({ i: n, hb, bb });
+    if (first) return out;
   }
   return out.sort((a, b) => a.hb * a.bb - b.hb * b.bb);
 }
 
+/** Kevein yhdistelmä profiileista ja luettelon kiinnityslevyistä. Levyn mitat ovat kiinteät. */
+function combineCast(picks: Pick[], fixes: Fix[]): { i: CantileverInput; mass: number } | null {
+  let best: { i: CantileverInput; mass: number } | null = null;
+  for (const f of fixes) for (const q of picks) {
+    const n: CantileverInput = { ...f.i, series: q.series, tube: q.p.name, flat: q.series === "RHS" && f.i.series === "RHS" && f.i.flat, aw: q.aw };
+    const mass = steelMass(n);
+    if (best && mass >= best.mass) break; // profiilit ovat kevyimmästä alkaen
+    const T = tubeOf(n)!, room = 2 * Math.ceil(1.5 * q.aw + 5);
+    if (T.h + room > n.hb || T.b + room > n.bb) continue;
+    if (design(n).ok) best = { i: n, mass };
+  }
+  return best;
+}
+
 /** Kevein yhdistelmä profiileista ja ankkuriryhmistä. Levyn paksuus lasketaan suoraan, ja valinta varmistetaan koko laskelmalla. */
 function combine(picks: Pick[], fixes: Fix[], cases: Case[]): { i: CantileverInput; mass: number } | null {
+  if (fixes[0]?.i.attach === "cast") return combineCast(picks, fixes);
   let best: { i: CantileverInput; mass: number } | null = null;
   const minPlate = PLATES[0] * 7.85e-6;
   for (const f of fixes) {
@@ -94,7 +113,7 @@ function combine(picks: Pick[], fixes: Fix[], cases: Case[]): { i: CantileverInp
       const flat = q.p.h !== tubeHeight(f.i, q), h = flat ? q.p.b : q.p.h, b = flat ? q.p.h : q.p.b;
       const room = 2 * Math.ceil(1.5 * q.aw + 5);
       const hb = Math.max(f.hb, ceil10(h + room)), bb = Math.max(f.bb, ceil10(b + room));
-      const low = q.p.A * (f.i.L - (f.i.attach === "cast" ? 0 : 60)) * 7.85e-6 + hb * bb * minPlate;
+      const low = q.p.A * (f.i.L - 60) * 7.85e-6 + hb * bb * minPlate;
       if (best && low >= best.mass) { if (q.p.A * (f.i.L - 60) * 7.85e-6 + f.hb * f.bb * minPlate >= best.mass) break; continue; }
       const n: CantileverInput = { ...f.i, series: q.series, tube: q.p.name, flat: q.series === "RHS" && f.i.series === "RHS" && f.i.flat, aw: q.aw, hb, bb, tb: 10 };
       let u = 0;
@@ -120,14 +139,14 @@ const tubeHeight = (i: CantileverInput, q: Pick) => tubeOf({ ...i, series: q.ser
 /** Etsii kevyimmän riittävän ratkaisun. Kuormat, mitta L, lujuudet, betoni ja akselin paikka seinässä pysyvät annettuina. */
 export function search(i: CantileverInput, o: SearchOptions): SearchResult {
   const cases = casesOf(i), all = candidates(i, o.family), none: SearchResult = { found: null, mass: 0, switched: false, reason: "profile", edgeNeeded: null, share: 0, tried: null };
-  const run = (x: CantileverInput) => {
+  const run = (x: CantileverInput, strong: boolean) => {
     const picks = all.map((c) => profileFits(x, c, cases)).filter((c): c is Pick => c !== null);
-    return { picks, best: picks.length ? combine(picks, fixings(x, cases), cases) : null };
+    return { picks, best: picks.length ? combine(picks, fixings(x, cases, strong), cases) : null };
   };
   let any = false, last: Pick[] = [];
-  const modes: ("bolt" | "cast")[] = o.fixing === "auto" ? ["bolt", "cast"] : [o.fixing];
-  for (const attach of modes) {
-    const r = run({ ...i, attach });
+  const modes: Exclude<Fixing, "auto">[] = o.fixing === "auto" ? ["bolt", "cast", "strong"] : [o.fixing], tryAll = o.fixing === "auto" ? null : o.fixing === "strong";
+  for (const m of modes) {
+    const attach = m === "bolt" ? "bolt" : "cast", r = run({ ...i, attach }, m === "strong");
     any ||= r.picks.length > 0; last = r.picks;
     if (r.best) return { found: r.best.i, mass: r.best.mass, switched: attach === "cast" && o.fixing === "auto", reason: null, edgeNeeded: null, share: 1, tried: null };
   }
@@ -135,21 +154,16 @@ export function search(i: CantileverInput, o: SearchOptions): SearchResult {
   // Kiinnitys ei riitä: mikä osa kuormasta menisi läpi, ja kuinka kauas betonin reunojen pitäisi siirtyä?
   const x: CantileverInput = { ...i, attach: o.fixing === "bolt" ? "bolt" : "cast" };
   const part = (k: number): CantileverInput => ({ ...x, loads: x.loads.map((l) => ({ ...l, F: l.F * k, H: l.H * k })) });
-  const scaled = (k: number) => { const n = part(k); return fixings(n, casesOf(n), true).length > 0; };
+  const scaled = (k: number) => { const n = part(k); return fixings(n, casesOf(n), tryAll, true).length > 0; };
   let share = 0;
   for (let step = 0.5; step > 0.01; step /= 2) if (scaled(share + step)) share += step;
   let tried: CantileverInput | null = null;
   if (x.attach === "cast" && share > 0) {
-    const n = part(share), b = combine(last, fixings(n, casesOf(n)), casesOf(n));
-    if (b) {
-      tried = { ...b.i, loads: i.loads };
-      // Levy täydelle kuormalle, jotta puutteeksi jää vain kiinnitys betoniin.
-      const thin = () => design(tried!).checks.some((c) => c.id === "basePlate" && !c.ok);
-      for (const t of PLATES) if (t > tried.tb && thin()) tried.tb = t;
-    }
+    const n = part(share), b = combine(last, fixings(n, casesOf(n), tryAll), casesOf(n));
+    if (b) tried = { ...b.i, loads: i.loads };
   }
   const up = i.cTop + i.s1 / 2, down = i.cBot + i.s1 / 2, side = i.cSide + i.s2 / 2;
-  const works = (u: number, d: number, w: number) => fixings({ ...x, cTop: u - i.s1 / 2, cBot: d - i.s1 / 2, cSide: w - i.s2 / 2 }, cases, true).length > 0;
+  const works = (u: number, d: number, w: number) => fixings({ ...x, cTop: u - i.s1 / 2, cBot: d - i.s1 / 2, cSide: w - i.s2 / 2 }, cases, tryAll, true).length > 0;
   const FAR = 5000, tries = (now: number) => [now, ...[150, 200, 250, 300, 350, 400, 500, 600, 800, 1000, 1250, 1500, 2000, 3000, FAR].filter((c) => c > now)];
   let edgeNeeded: SearchResult["edgeNeeded"] = null;
   const d = tries(down).find((c) => works(Math.max(up, FAR), c, Math.max(side, FAR)));
