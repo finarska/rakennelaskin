@@ -1,8 +1,8 @@
 "use client";
 import { useMemo } from "react";
-import { thicknessFor, uvalue, validateU, woodShare, type Layer, type Part, type UInput } from "@/lib/uarvo/calc";
+import { RATIO_MAX, displayOrder, lambdaRatio, thicknessFor, uvalue, validateU, woodL, woodShare, type Layer, type Part, type UInput } from "@/lib/uarvo/calc";
 import { MATERIALS, type MaterialId } from "@/lib/uarvo/materials";
-import { TYPES, fromType, layer, typeOf } from "@/lib/uarvo/types";
+import { TYPES, fromType, layer, outerLayers, typeOf } from "@/lib/uarvo/types";
 import { Field, Num, Select } from "@/app/rakennelaskin/seina/fields";
 import { Problems, Rows, Warnings, fmt, numField, useStored } from "@/app/kuormalaskin/shared";
 import { LayerDrawing } from "./LayerDrawing";
@@ -18,16 +18,24 @@ const wellFormed = (part: Part) => (v: UInput) =>
 export default function UCalculator({ part }: { part: Part }) {
   const initial = useMemo(() => fromType(part, TYPES[part][0].id), [part]);
   const [i, setI] = useStored<UInput>(`u-arvolaskin.${part}.v1`, initial, wellFormed(part));
-  const r = useMemo(() => uvalue(part, i), [part, i]), N = numField(i, setI), v = r.values, type = typeOf(part, i.type)!;
+  const outer = outerLayers(part, i), { order, num } = displayOrder(part, i.layers.length, outer.length);
+  // Laskennan ulkopuoliset kerrokset ovat seinässä ja yläpohjassa ennen, alapohjassa jälkeen laskettavien.
+  const down = part === "alapohja", extra = (down ? [...outer].reverse() : outer).map((o, k) => ({ ...o, no: down ? i.layers.length + k + 1 : k + 1 }));
+  const r = useMemo(() => uvalue(part, i, num), [part, i]);
+  const step = down ? -1 : 1, N = numField(i, setI), v = r.values, type = typeOf(part, i.type)!;
   const set = (p: Partial<UInput>) => setI((s) => ({ ...s, ...p }));
   const setLayer = (k: number, p: Partial<Layer>) => setI((s) => ({ ...s, layers: s.layers.map((l, n) => (n === k ? { ...l, ...p } : l)) }));
   const remove = (k: number) => setI((s) => ({ ...s, layers: s.layers.filter((_, n) => n !== k), main: s.main > k || s.main === s.layers.length - 1 ? Math.max(0, s.main - 1) : s.main }));
-  const swap = (k: number) => setI((s) => {
-    const a = [...s.layers]; [a[k - 1], a[k]] = [a[k], a[k - 1]];
-    return { ...s, layers: a, main: s.main === k ? k - 1 : s.main === k - 1 ? k : s.main };
+  const swap = (k: number, to: number) => setI((s) => {
+    const a = [...s.layers]; [a[to], a[k]] = [a[k], a[to]];
+    return { ...s, layers: a, main: s.main === k ? to : s.main === to ? k : s.main };
   });
+  const add = () => setI((s) => (down ? { ...s, layers: [...s.layers, layer("villa", 50)] } : { ...s, layers: [layer("villa", 50), ...s.layers], main: s.main + 1 }));
+  const outRows = extra.map((o) => <tr key={`u${o.no}`} className="u-out"><td>{o.no}</td><td>{o.name}</td><td colSpan={5}>{o.kind === "maa" ? "lasketaan maan λ:lla" : i.base === "ryominta" ? "lasketaan ryömintätilan arvoilla" : "ei lasketa"}</td></tr>);
+  const RsiRow = v && <tr key="rsi"><td>Sisäpuolinen pintavastus R<sub>si</sub></td><td /><td /><td /><td>{fmt(v.Rsi)}</td></tr>;
+  const RseRow = v && <tr key="rse"><td>{i.base === "maa" ? "Maan pintavastus" : "Ulkopuolinen pintavastus"} R<sub>se</sub></td><td /><td /><td /><td>{fmt(v.Rse)}</td></tr>;
   const groups = [...new Set(TYPES[part].map((t) => t.group))], ground = i.base === "maa";
-  const main = i.layers[i.main], best = v ? v.need : null;
+  const best = v ? v.need : null;
   return (
     <main className="calc">
       <div className="head">
@@ -47,40 +55,42 @@ export default function UCalculator({ part }: { part: Part }) {
             <p className="hint u-wide">Rakennetyypin vaihto palauttaa sen valmiit kerrokset.</p>
           </fieldset>
           <fieldset className="loads">
-            <legend>Ainekerrokset sisältä ulos</legend>
+            <legend>{part === "seina" ? "Ainekerrokset ulkoa sisälle" : "Ainekerrokset ylhäältä alas"}</legend>
             <div className="scroll"><table className="load-table u-layers">
               <thead><tr><th>Nro</th><th>Aine</th><th>Paksuus<small>mm</small></th><th>λ<small>W/(mK)</small></th><th>Puurunko</th><th><span className="sr">Siirrä</span></th><th><span className="sr">Poista</span></th></tr></thead>
-              <tbody>{i.layers.map((l, k) => (
+              <tbody>{!down && outRows}{order.map((k) => [i.layers[k], k] as const).map(([l, k]) => (
                 <tr key={k}>
-                  <td>{k + 1}</td>
+                  <td>{num(k)}</td>
                   <td>
-                    <select aria-label={`Kerroksen ${k + 1} aine`} value={l.m} onChange={(e) => { const m = e.target.value as MaterialId; setLayer(k, { m, name: MATERIALS[m].name, l: MATERIALS[m].l }); }}>
+                    <select aria-label={`Kerroksen ${num(k)} aine`} value={l.m} onChange={(e) => { const m = e.target.value as MaterialId; setLayer(k, { m, name: MATERIALS[m].name, l: MATERIALS[m].l }); }}>
                       {Object.entries(GROUPS).map(([g, n]) => <optgroup key={g} label={n}>{(Object.keys(MATERIALS) as MaterialId[]).filter((m) => MATERIALS[m].group === g).map((m) => <option key={m} value={m}>{MATERIALS[m].name}</option>)}</optgroup>)}
                     </select>
-                    {l.m === "muu" && <input aria-label={`Kerroksen ${k + 1} nimi`} value={l.name} maxLength={60} onChange={(e) => setLayer(k, { name: e.target.value })} />}
+                    {l.m === "muu" && <input aria-label={`Kerroksen ${num(k)} nimi`} value={l.name} maxLength={60} onChange={(e) => setLayer(k, { name: e.target.value })} />}
                   </td>
-                  <td><Num label={`Kerroksen ${k + 1} paksuus`} value={l.d} onChange={(d) => setLayer(k, { d })} /></td>
-                  <td><Num label={`Kerroksen ${k + 1} lämmönjohtavuus`} value={l.l} onChange={(x) => setLayer(k, { l: x })} /></td>
-                  <td><input type="checkbox" aria-label={`Kerroksessa ${k + 1} on puurunko`} checked={l.frame} onChange={(e) => setLayer(k, { frame: e.target.checked })} /></td>
-                  <td><button className="del" aria-label={`Siirrä kerros ${k + 1} sisemmäs`} disabled={k === 0} onClick={() => swap(k)}>↑</button></td>
-                  <td><button className="del" aria-label={`Poista kerros ${k + 1}`} disabled={i.layers.length < 2} onClick={() => remove(k)}>×</button></td>
+                  <td><Num label={`Kerroksen ${num(k)} paksuus`} value={l.d} onChange={(d) => setLayer(k, { d })} /></td>
+                  <td><Num label={`Kerroksen ${num(k)} lämmönjohtavuus`} value={l.l} onChange={(x) => setLayer(k, { l: x })} /></td>
+                  <td><input type="checkbox" aria-label={`Kerroksessa ${num(k)} on puurunko`} checked={l.frame} onChange={(e) => setLayer(k, { frame: e.target.checked })} /></td>
+                  <td><button className="del" aria-label={`Siirrä kerros ${num(k)} ylemmäs`} disabled={!i.layers[k + step]} onClick={() => swap(k, k + step)}>↑</button></td>
+                  <td><button className="del" aria-label={`Poista kerros ${num(k)}`} disabled={i.layers.length < 2} onClick={() => remove(k)}>×</button></td>
                 </tr>
-              ))}</tbody>
+              ))}{down && outRows}</tbody>
             </table></div>
-            <button className="add" disabled={i.layers.length >= 12} onClick={() => setI((s) => ({ ...s, layers: [...s.layers, layer("villa", 50)] }))}>Lisää kerros</button>
+            <button className="add" disabled={i.layers.length >= 12} onClick={add}>Lisää kerros</button>
             {i.layers.some((l) => l.frame) && (
               <div className="scroll u-frames"><table className="load-table u-layers">
-                <thead><tr><th>Puurunko kerroksessa</th><th>Puun leveys<small>mm</small></th><th>Jako k<small>mm</small></th><th>Muut puut<small>% alasta</small></th><th>Puuta yhteensä<small>%</small></th></tr></thead>
-                <tbody>{i.layers.map((l, k) => l.frame && (
+                <thead><tr><th>Puurunko</th><th>Puun leveys<small>mm</small></th><th>Jako k<small>mm</small></th><th>Muut puut<small>% alasta</small></th><th>Puun λ<small>W/(mK)</small></th><th>Puuta<small>%</small></th><th>λ-suhde<small>enint. 5</small></th></tr></thead>
+                <tbody>{order.map((k) => [i.layers[k], k] as const).map(([l, k]) => l.frame && (
                   <tr key={k}>
-                    <td>{k + 1} {l.name}</td>
-                    {([["b", "puun leveys"], ["s", "runkojako"], ["extra", "muut puut"]] as const).map(([c, n]) => <td key={c}><Num label={`Kerroksen ${k + 1} ${n}`} value={l[c]} onChange={(x) => setLayer(k, { [c]: x })} /></td>)}
+                    <td>{num(k)} {l.name}</td>
+                    {([["b", "puun leveys"], ["s", "runkojako"], ["extra", "muut puut"]] as const).map(([c, n]) => <td key={c}><Num label={`Kerroksen ${num(k)} ${n}`} value={l[c]} onChange={(x) => setLayer(k, { [c]: x })} /></td>)}
+                    <td><Num label={`Kerroksen ${num(k)} puun lämmönjohtavuus`} value={woodL(l)} onChange={(lw) => setLayer(k, { lw })} /></td>
                     <td>{Number.isFinite(woodShare(l)) ? fmt(100 * woodShare(l), 1) : "–"}</td>
+                    <td className={lambdaRatio(l) > RATIO_MAX + 1e-9 ? "no" : undefined}>{Number.isFinite(lambdaRatio(l)) ? fmt(woodL(l) / l.l, 1) : "–"}</td>
                   </tr>
                 ))}</tbody>
               </table></div>
             )}
-            <p className="hint">Lämmönjohtavuudet ovat tyypillisiä arvoja. Vaihda eristeille valitun tuotteen λ<sub>U</sub>. Muut puut tarkoittaa esimerkiksi ala- ja yläohjauspuita. {i.vent ? "Tuuletusvälin ulkopuolisia kerroksia ei lasketa mukaan." : ""}</p>
+            <p className="hint">Lämmönjohtavuudet ovat tyypillisiä arvoja. Vaihda eristeille valitun tuotteen λ<sub>U</sub>. λ-suhde on puun ja eristeen lämmönjohtavuuksien suhde. Muut puut tarkoittaa esimerkiksi ala- ja yläohjauspuita. {i.vent ? "Tuuletusvälin ulkopuolisia kerroksia ei lasketa mukaan." : ""}</p>
           </fieldset>
           <fieldset>
             <legend>Reunaehdot ja korjaukset</legend>
@@ -116,7 +126,7 @@ export default function UCalculator({ part }: { part: Part }) {
           <fieldset>
             <legend>Eristeen paksuus tavoitteesta</legend>
             {N("target", "Tavoiteltu U-arvo", "W/m²K")}
-            <Field label="Mitoitettava kerros"><Select label="Mitoitettava kerros" value={String(i.main)} onChange={(x) => set({ main: Number(x) })} options={i.layers.map((l, k) => [String(k), `${k + 1} ${l.name}`] as const)} /></Field>
+            <Field label="Mitoitettava kerros"><Select label="Mitoitettava kerros" value={String(i.main)} onChange={(x) => set({ main: Number(x) })} options={order.map((k) => [String(k), `${num(k)} ${i.layers[k].name}`] as const)} /></Field>
             <div className="suggest">
               <button className="primary" disabled={!best} onClick={() => { const d = thicknessFor(part, i); if (d) setLayer(i.main, { d }); }}>Aseta paksuus</button>
               <span>{!v ? "Korjaa ensin lähtötiedot." : best ? `Pienin riittävä paksuus on ${best} mm.` : "Tavoite ei täyty 1000 mm:n paksuudellakaan."}</span>
@@ -127,19 +137,19 @@ export default function UCalculator({ part }: { part: Part }) {
         <section className="results" aria-label="Tulokset">
           <p className="wall-id">{type.name}</p>
           {!v ? <Problems errors={r.errors} /> : <>
-            <div className={`verdict ${v.ok ? "good" : "bad"}`}>
+            <div className={`verdict ${v.rough ? "rough" : v.ok ? "good" : "bad"}`}>
               <strong>U = {fmt(v.U)} W/(m²K)</strong>
-              <span>{v.ok ? "Täyttää vertailuarvon" : "Suurempi kuin vertailuarvo"} {fmt(v.ref.U)} W/(m²K), {v.ref.name}.{v.ok ? "" : " Ylitys pitää kompensoida rakennuksen lämpöhäviöiden tasauslaskelmassa."}</span>
+              <span>{v.rough ? "Suuntaa-antava, laskentamenetelmä ei sovi rakenteelle. " : ""}{v.ok ? "Täyttää vertailuarvon" : "Suurempi kuin vertailuarvo"} {fmt(v.ref.U)} W/(m²K), {v.ref.name}.{v.ok ? "" : " Ylitys pitää kompensoida rakennuksen lämpöhäviöiden tasauslaskelmassa."}</span>
             </div>
             <Warnings items={r.warnings} />
-            <LayerDrawing part={part} base={i.base} layers={i.layers} outer={i.vent ? type.outer ?? "Tuuletusväli" : undefined} />
+            <LayerDrawing part={part} layers={i.layers} outer={outer} ties={!ground && i.fn > 0} deck={i.type === "poimulevy"} />
             <h2>Kerrosten lämmönvastukset</h2>
             <div className="scroll"><table className="values load-table">
-              <thead><tr><th>Kerros sisältä ulos</th><th>Paksuus<small>mm</small></th><th>λ<small>W/(mK)</small></th><th>Puuta<small>%</small></th><th>R<small>m²K/W</small></th></tr></thead>
+              <thead><tr><th>{part === "seina" ? "Kerros ulkoa sisälle" : "Kerros ylhäältä alas"}</th><th>Paksuus<small>mm</small></th><th>λ<small>W/(mK)</small></th><th>Puuta<small>%</small></th><th>R<small>m²K/W</small></th></tr></thead>
               <tbody>
-                <tr><td>Sisäpuolinen pintavastus R<sub>si</sub></td><td /><td /><td /><td>{fmt(v.Rsi)}</td></tr>
-                {i.layers.map((l, k) => <tr key={k}><td>{k + 1} {l.name}</td><td>{l.d.toLocaleString("fi-FI")}</td><td>{fmt(l.l, 3)}</td><td>{l.frame ? fmt(100 * v.rows[k].f, 1) : "–"}</td><td>{fmt(v.rows[k].R, 3)}</td></tr>)}
-                <tr><td>{ground ? "Maan pintavastus" : "Ulkopuolinen pintavastus"} R<sub>se</sub></td><td /><td /><td /><td>{fmt(v.Rse)}</td></tr>
+                {down ? RsiRow : RseRow}
+                {order.map((k) => [i.layers[k], k] as const).map(([l, k]) => <tr key={k}><td>{num(k)} {l.name}</td><td>{l.d.toLocaleString("fi-FI")}</td><td>{fmt(l.l, 3)}</td><td>{l.frame ? fmt(100 * v.rows[k].f, 1) : "–"}</td><td>{fmt(v.rows[k].R, 3)}</td></tr>)}
+                {down ? RseRow : RsiRow}
               </tbody>
             </table></div>
             <h2>Laskennan vaiheet</h2>

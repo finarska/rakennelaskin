@@ -125,3 +125,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--s2); }
 .u-layers td > input:nth-of-type(1):not(:only-child) { margin-top: 4px; }
 .u-frames { margin-top: 14px; } .u-frames td:nth-child(n) { width: 17%; } .u-frames td:nth-child(1) { width: 32%; }
 .u-wide { grid-column: 1 / -1; }
+.rough { background: var(--warn-bg); } .rough strong { color: var(--accent); }
+.u-out td { height: 34px; color: var(--muted); }
+.u-frames table.u-layers { min-width: 540px; } .u-frames .u-layers td:nth-child(n) { width: 13%; } .u-frames .u-layers td:nth-child(1) { width: 25%; } .u-frames .u-layers td:nth-child(n+6) { width: 11%; }
+svg.u-draw text.u-sign { font-size: 24px; fill: var(--ink); }

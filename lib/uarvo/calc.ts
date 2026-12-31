@@ -5,8 +5,8 @@ export type Part = "seina" | "alapohja" | "ylapohja";
 /** Mihin rakenne rajoittuu: ulkoilma, tuulettuva ryömintätila tai maa. */
 export type Base = "ilma" | "ryominta" | "maa";
 export type Use = "lammin" | "puolilammin" | "loma";
-/** Ainekerros sisältä ulos. d mm, l W/(mK). frame: puurunko kerroksessa, leveys b ja jako s mm, extra = muiden puiden osuus %. */
-export type Layer = { m: MaterialId; name: string; d: number; l: number; frame: boolean; b: number; s: number; extra: number };
+/** Ainekerros sisältä ulos. d mm, l W/(mK). frame: puurunko kerroksessa, leveys b ja jako s mm, extra = muiden puiden osuus %, lw = puun lämmönjohtavuus. */
+export type Layer = { m: MaterialId; name: string; d: number; l: number; frame: boolean; b: number; s: number; extra: number; lw?: number };
 export type UInput = {
   type: string; base: Base; vent: boolean; layers: Layer[]; main: number; use: Use; target: number;
   gap: "0" | "1" | "2"; fn: number; fd: number; fl: number;
@@ -39,13 +39,24 @@ export function surfaces(part: Part, base: Base, vent: boolean) {
 }
 
 export const woodShare = (l: Layer) => (l.frame ? l.b / l.s + l.extra / 100 : 0);
+/** Puun λ. Ennen kentän lisäämistä tallennetuissa laskelmissa arvo puuttuu. */
+export const woodL = (l: Layer) => l.lw ?? WOOD;
+/** Runkokerroksen λ-arvojen suhde. RakMk C4 (2003) 2.2.5: yli viisinkertaisella erolla rinnakkaisten osien kaava ei sovellu. */
+export const lambdaRatio = (l: Layer) => Math.max(woodL(l) / l.l, l.l / woodL(l));
+export const RATIO_MAX = 5;
+
+/** Kerrosten näyttöjärjestys kuten rakennetyyppikuvissa: seinä ulkoa sisälle, vaakarakenteet ylhäältä alas. outer = laskennan ulkopuolisten kerrosten määrä. */
+export function displayOrder(part: Part, n: number, outer: number) {
+  const ids = Array.from({ length: n }, (_, k) => k), down = part === "alapohja";
+  return { order: down ? ids : ids.reverse(), num: (k: number) => (down ? k + 1 : outer + n - k) };
+}
 const insulating = (l: Layer) => l.frame || l.l <= 0.065;
 
 /** Lämmönvastuksen ylä- ja alalikiarvo. Eri kerrosten rungot oletetaan toisistaan riippumattomiksi (ristikkäisiksi). */
 export function resistance(layers: Layer[], Rsi: number, Rse: number) {
   let paths = [{ f: 1, R: Rsi + Rse }];
   const rows = layers.map((l) => {
-    const d = l.d / 1000, f = woodShare(l), Ri = d / l.l, Rw = d / WOOD;
+    const d = l.d / 1000, f = woodShare(l), Ri = d / l.l, Rw = d / woodL(l);
     paths = f > 0 ? paths.flatMap((p) => [{ f: p.f * (1 - f), R: p.R + Ri }, { f: p.f * f, R: p.R + Rw }]) : paths.map((p) => ({ f: p.f, R: p.R + Ri }));
     return { f, Ri, R: 1 / ((1 - f) / Ri + f / Rw) };
   });
@@ -99,12 +110,13 @@ export function thicknessFor(part: Part, i: UInput) {
   return null;
 }
 
-export function validateU(i: UInput): string[] {
+export function validateU(i: UInput, num = (k: number) => k + 1): string[] {
   const e = i.layers.flatMap((l, k) => {
-    const n = `Kerros ${k + 1}`;
+    const n = `Kerros ${num(k)}`;
     return [
       ...outOfRange(l, [["d", `${n}, paksuus`, 0.1, 2000], ["l", `${n}, lämmönjohtavuus`, 0.005, 400]]),
       ...(l.frame ? outOfRange(l, [["b", `${n}, puun leveys`, 10, 500], ["s", `${n}, runkojako`, 100, 3000], ["extra", `${n}, muut puut`, 0, 50]]) : []),
+      ...(l.frame ? outOfRange({ lw: woodL(l) }, [["lw", `${n}, puun lämmönjohtavuus`, 0.05, 1]]) : []),
       ...(l.frame && woodShare(l) > 0.9 ? [`${n}: puun osuus on yli 90 %. Tarkista leveys ja jako.`] : []),
     ];
   });
@@ -121,12 +133,15 @@ export function validateU(i: UInput): string[] {
   return e;
 }
 
-export function uvalue(part: Part, i: UInput) {
-  const errors = validateU(i);
+export function uvalue(part: Part, i: UInput, num = (k: number) => k + 1) {
+  const errors = validateU(i, num);
   if (errors.length) return { errors, warnings: [] as string[], values: null };
   const v = solve(part, i), ref = reference(part, i), warnings: string[] = [];
+  const over = i.layers.flatMap((l, k) => (l.frame && lambdaRatio(l) > RATIO_MAX + 1e-9 ? [k] : []));
+  for (const k of over) warnings.push(`Kerros ${num(k)}: puun ja eristeen lämmönjohtavuuksien suhde on ${lambdaRatio(i.layers[k]).toLocaleString("fi-FI", { maximumFractionDigits: 1 })}, yli 5. Rinnakkaisten osien laskukaava ei sovellu, vaan puu pitää käsitellä kylmäsiltana (RakMk C4 2003, kohta 2.2.5), esimerkiksi numeerisesti (EN ISO 10211).`);
+  const rough = over.length > 0 || v.upper / v.lower > 1.5;
   if (v.upper / v.lower > 1.5) warnings.push("Ylä- ja alalikiarvon suhde on yli 1,5. Yksinkertaistettu menetelmä ei sovi rakenteelle, vaan U-arvo pitää laskea numeerisesti (EN ISO 10211).");
   if (v.dUf > 0.2 * v.U0) warnings.push("Kiinnikkeiden vaikutus on yli 20 % U-arvosta. Tarkista määrä ja halkaisija tai laske kylmäsilta numeerisesti.");
   if (i.base === "maa" && i.edge !== "ei" && v.slab!.U <= 0) return { errors: ["Reunaeristeen arvot eivät sovi lattian mittoihin."], warnings, values: null };
-  return { errors, warnings, values: { ...v, ref, ok: round2(v.U) <= ref.U, need: i.layers[i.main] ? thicknessFor(part, i) : null } };
+  return { errors, warnings, values: { ...v, ref, rough, ok: round2(v.U) <= ref.U, need: i.layers[i.main] ? thicknessFor(part, i) : null } };
 }

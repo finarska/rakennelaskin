@@ -151,6 +151,7 @@ Rajaus: ei kaltevien kattojen tuulta, kitkavoimaa, kaarikattoja, passiivipainett
 |---|---|
 | Lämmönvastus | EN ISO 6946, ylä- ja alalikiarvon keskiarvo; eri kerrosten puurungot ristikkäin |
 | Pintavastukset | Rsi 0,13 / 0,10 / 0,17 (seinä, yläpohja, alapohja), Rse 0,04; hyvin tuuletetun välin takana Rse = Rsi |
+| λ-suhde | Runkokerroksen λpuu / λeriste enintään 5 (RakMk C4 2003, 2.2.5), muuten varoitus |
 | Raot eristeessä | ΔU″ 0 / 0,01 / 0,04, lasketaan runkokerroksille tai ilman runkoa kaikille eristeille |
 | Kiinnikkeet ja ansaat | Likikaava α = 0,8; ansas k600 on 5,6 vinotankoa/m² (vrt. VTT-R-07901-11) |
 | Maanvarainen laatta | EN ISO 13370, B, dt ja reunaeriste ΔΨ |

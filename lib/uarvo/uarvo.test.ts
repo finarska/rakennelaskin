@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reference, resistance, round2, slab, uvalue, validateU, type Part, type UInput } from "./calc";
+import { displayOrder, reference, resistance, round2, slab, uvalue, validateU, type Part, type UInput } from "./calc";
 import { TYPES, fromType, layer } from "./types";
 
 const V = (p: Part, i: UInput) => uvalue(p, i).values!;
@@ -57,6 +57,22 @@ describe("U-arvo", () => {
       expect(r.errors, t.id).toEqual([]); expect(r.warnings, t.id).toEqual([]);
       expect.soft(r.values!.ok, `${p} ${t.id} U = ${r.values!.U.toFixed(4)} tarve ${r.values!.need}`).toBe(true);
     }
+  });
+  it("λ-suhde yli 5 antaa varoituksen", () => {
+    const i = fromType("seina", "p-yksi"), w = (l: number, lw?: number) => uvalue("seina", { ...i, layers: i.layers.map((x) => (x.frame ? { ...x, l, lw } : x)) });
+    expect(w(0.033, 0.12).values!.rough).toBe(false);
+    expect(w(0.024, 0.12).warnings).toEqual([]); // suhde tasan 5
+    const pir = w(0.022, 0.13);
+    expect(pir.values!.rough).toBe(true); expect(pir.warnings[0]).toContain("5,9");
+  });
+  it("puun λ vaikuttaa: käyttäjän esimerkki 50/600, villa 148 mm, λ 0,12 ja 0,033", () => {
+    const seina = (lw?: number) => V("seina", { ...fromType("seina", "p-yksi"), vent: false, gap: "0", layers: [{ ...layer("tb", 160), l: 1.7 }, { ...layer("villa", 148, [50, 600]), l: 0.033, lw }, { ...layer("kipsi", 9), l: 0.22 }] });
+    expect(seina(0.12).rows[1].R).toBeCloseTo(3.677, 3); expect(1 / seina(0.12).lower).toBeCloseTo(0.251, 3);
+    expect(seina(0.12).U).toBeCloseTo(0.2483, 4);
+    expect(seina(undefined).U).toBeCloseTo(seina(0.13).U, 12); // vanha tallennus ilman puun λ-arvoa
+  });
+  it("numerointi kuvan järjestyksessä", () => {
+    expect([0, 1, 2].map(displayOrder("seina", 3, 2).num)).toEqual([5, 4, 3]); expect([0, 1].map(displayOrder("alapohja", 2, 1).num)).toEqual([1, 2]);
   });
   it("eristepaksuus on pienin riittävä", () => {
     const i = { ...fromType("seina", "sw-eps"), target: 0.15 }, d = V("seina", i).need!;
